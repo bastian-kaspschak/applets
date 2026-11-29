@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hilfekarte zu Aufgabe 1</title>
+<!--
+  Digitale Hilfekarte zu Aufgabe 1 des Arbeitsblatts "Antiproportionale
+  Zuordnungen - Teil 2", IFK1 M. Gestufte Hilfen: Jeder Tipp auf "Nächste Hilfe"
+  zeigt einen Schritt mehr. Gerechnet und geschrieben wird auf dem Blatt.
+
+  Stufen:  1  "· 2" am oberen linken Pfeil
+           2  linke Pfeile grün
+           3  rechte Pfeile rot
+           4  ": 2" am oberen rechten Pfeil
+           5  36 min
+           6  "· 2" am unteren linken Pfeil
+           7  4 Waffeleisen
+  Offen bleiben bewusst die Rechnung am unteren rechten Pfeil und die letzte
+  Backzeit (": 2" und 18 min).
+
+  Eine Datei, kein Internet nötig: HTML, CSS und JavaScript zusammen, keine
+  Bibliothek, keine Web-Fonts. Für Screenshots: #hilfe=<0 bis 7> in der Adresse.
+-->
+<style>
+  :root {
+    --rot: #B01A15; --oliv: #71803C; --corten: #C87A3A; --stahl: #35638A;
+    --grau: #B5B5B5; --text: #222;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--text); background: #fff; line-height: 1.45; }
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex;
+           flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+  header .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  main { max-width: 720px; margin: 0 auto; padding: 14px 18px 30px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  .lage { margin: 14px 0 6px; padding: 10px 14px; border: 1px solid var(--corten);
+          background: #fbf3ec; border-radius: 3px; font-size: 16px; }
+  .auftrag { font-size: 17px; margin: 14px 0 4px; }
+
+  .buehne { margin: 8px 0 6px; }
+  svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+  svg text { font-family: inherit; fill: var(--text); }
+  .kopf { font-weight: 700; font-size: 19px; }
+  .wert { font-size: 22px; }
+  .strich { stroke: var(--text); stroke-width: 1.5; }
+
+  /* Pfeile: Farbe über currentColor, damit Linie, Spitze und Punkt zusammen wechseln */
+  .pfeil { color: var(--text); transition: color .5s ease; }
+  .pfeil path.bogen { fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; }
+  .pfeil .spitze { fill: currentColor; }
+  .pfeil .laeufer { fill: currentColor; opacity: 0; }
+  .pfeil.farbig .laeufer { opacity: .9; }
+  .links.farbig { color: var(--oliv); }
+  .rechts.farbig { color: var(--rot); }
+  .pfeil.zeichnen path.bogen { animation: zeichnen .9s ease forwards; }
+  .pfeil.zeichnen .spitze { animation: einblenden .25s ease .75s both; }
+  @keyframes zeichnen { from { stroke-dashoffset: var(--laenge); } to { stroke-dashoffset: 0; } }
+  @keyframes einblenden { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Einträge, die mit einer Hilfe erscheinen */
+  .hilfe-inhalt { opacity: 0; }
+  .hilfe-inhalt.sichtbar { opacity: 1; animation: aufploppen .55s cubic-bezier(.2,1.5,.4,1) both;
+                           transform-box: fill-box; transform-origin: center; }
+  .luecke.weg { opacity: 0; transition: opacity .3s ease; }
+  @keyframes aufploppen { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+  .gruen { fill: var(--oliv) !important; font-weight: 700; }
+  .rotText { fill: var(--rot) !important; font-weight: 700; }
+
+  .tipp { min-height: 3.2em; margin: 6px 0 12px; padding: 10px 14px; border-left: 4px solid var(--stahl);
+          background: #eef2f6; font-size: 17px; border-radius: 0 3px 3px 0; }
+  .tipp b { font-weight: 700; }
+  .leiste { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button { font: inherit; font-size: 17px; min-height: 46px; padding: 8px 18px; border-radius: 4px;
+           border: 1.5px solid var(--stahl); background: var(--stahl); color: #fff; cursor: pointer; }
+  button.zweit { background: #fff; color: var(--stahl); }
+  button:disabled { opacity: .4; cursor: default; }
+  .zaehler { margin-left: auto; color: #555; font-size: 15px; }
+  .punkte { display: inline-flex; gap: 5px; margin-left: 8px; vertical-align: middle; }
+  .punkte i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--stahl); display: inline-block; }
+  .punkte i.an { background: var(--stahl); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pfeil.zeichnen path.bogen, .pfeil.zeichnen .spitze, .hilfe-inhalt.sichtbar { animation: none; }
+    .pfeil .laeufer { display: none; }
+  }
+  @media (max-width: 480px) { h1 { font-size: 19px; } .tipp, button, .auftrag { font-size: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="k">Fach</span>Mathematik (Kaspschak)</div>
+  <div><span class="k">Kurs</span>IFK1 M</div>
+  <div><span class="k">Reihe</span>Waffeln für einen guten Zweck</div>
+  <div><span class="k">Thema</span>Antiproportionale Zuordnungen – Teil 2</div>
+</header>
+<main>
+  <h1>Hilfekarte zu Aufgabe 1</h1>
+
+  <div class="lage">Wir müssen in einer Pause 24 Waffeln backen können. Eine Pause dauert
+    <b>20 Minuten</b>. Ein Waffeleisen alleine braucht für 24 Waffeln aber <b>72 Minuten</b> …</div>
+
+  <p class="auftrag"><b>Aufgabe 1:</b> Ergänze die Tabelle und die Rechnungen an den Pfeilen.</p>
+
+  <div class="buehne">
+    <svg viewBox="0 0 640 370" role="img" aria-label="Wertetabelle mit den Spalten Waffeleisen und Backzeit">
+      <!-- Tabelle -->
+      <text class="kopf" x="235" y="52" text-anchor="middle">Waffeleisen</text>
+      <text class="kopf" x="405" y="52" text-anchor="middle">Backzeit</text>
+      <line class="strich" x1="150" y1="68" x2="490" y2="68" stroke-width="2.2"/>
+      <line class="strich" x1="320" y1="26" x2="320" y2="345"/>
+
+      <text class="wert" x="235" y="122" text-anchor="middle">1</text>
+      <text class="wert" x="405" y="122" text-anchor="middle">72 min</text>
+
+      <text class="wert" x="235" y="222" text-anchor="middle">2</text>
+      <g id="l-36" class="luecke"><line class="strich" x1="358" y1="226" x2="412" y2="226"/></g>
+      <text class="wert" x="436" y="222" text-anchor="middle">min</text>
+      <text id="h-36" class="wert hilfe-inhalt rotText" x="385" y="222" text-anchor="middle">36</text>
+
+      <g id="l-4" class="luecke"><line class="strich" x1="210" y1="326" x2="260" y2="326"/></g>
+      <text id="h-4" class="wert hilfe-inhalt gruen" x="235" y="322" text-anchor="middle">4</text>
+      <line class="strich" x1="358" y1="326" x2="412" y2="326"/>
+      <text class="wert" x="436" y="322" text-anchor="middle">min</text>
+
+      <!-- Pfeile links -->
+      <g class="pfeil links" id="p-l1">
+        <path class="bogen" id="b-l1" d="M 172 116 Q 112 166 172 216"/>
+        <polygon class="spitze" points="0,0 -15,-6.5 -15,6.5" transform="translate(172,216) rotate(39.8)"/>
+        <circle class="laeufer" r="5"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 172 116 Q 112 166 172 216"/></circle>
+      </g>
+      <g class="pfeil links" id="p-l2">
+        <path class="bogen" id="b-l2" d="M 172 216 Q 112 266 172 316"/>
+        <polygon class="spitze" points="0,0 -15,-6.5 -15,6.5" transform="translate(172,316) rotate(39.8)"/>
+        <circle class="laeufer" r="5"><animateMotion dur="1.8s" begin="0.9s" repeatCount="indefinite" path="M 172 216 Q 112 266 172 316"/></circle>
+      </g>
+      <!-- Pfeile rechts -->
+      <g class="pfeil rechts" id="p-r1">
+        <path class="bogen" id="b-r1" d="M 478 116 Q 538 166 478 216"/>
+        <polygon class="spitze" points="0,0 -15,-6.5 -15,6.5" transform="translate(478,216) rotate(140.2)"/>
+        <circle class="laeufer" r="5"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 478 116 Q 538 166 478 216"/></circle>
+      </g>
+      <g class="pfeil rechts" id="p-r2">
+        <path class="bogen" id="b-r2" d="M 478 216 Q 538 266 478 316"/>
+        <polygon class="spitze" points="0,0 -15,-6.5 -15,6.5" transform="translate(478,316) rotate(140.2)"/>
+        <circle class="laeufer" r="5"><animateMotion dur="1.8s" begin="0.9s" repeatCount="indefinite" path="M 478 216 Q 538 266 478 316"/></circle>
+      </g>
+
+      <!-- Rechnungen an den Pfeilen: erst Schreiblinie, mit der Hilfe die Rechnung -->
+      <g id="l-l1" class="luecke"><line class="strich" x1="62" y1="174" x2="118" y2="174"/></g>
+      <text id="h-l1" class="wert hilfe-inhalt gruen" x="90" y="174" text-anchor="middle">· 2</text>
+      <g id="l-l2" class="luecke"><line class="strich" x1="62" y1="274" x2="118" y2="274"/></g>
+      <text id="h-l2" class="wert hilfe-inhalt gruen" x="90" y="274" text-anchor="middle">· 2</text>
+      <g id="l-r1" class="luecke"><line class="strich" x1="532" y1="174" x2="588" y2="174"/></g>
+      <text id="h-r1" class="wert hilfe-inhalt rotText" x="560" y="174" text-anchor="middle">: 2</text>
+      <line class="strich" x1="532" y1="274" x2="588" y2="274"/>
+    </svg>
+  </div>
+
+  <div class="tipp" id="tipp" aria-live="polite"></div>
+
+  <div class="leiste">
+    <button id="weiter" type="button">Nächste Hilfe</button>
+    <button id="zurueck" type="button" class="zweit">Zurück</button>
+    <button id="neu" type="button" class="zweit">Von vorn</button>
+    <span class="zaehler"><span id="zahl"></span><span class="punkte" id="punkte" aria-hidden="true"></span></span>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var ANZAHL = 7;
+  var TIPPS = [
+    "Tippe auf <b>Nächste Hilfe</b>. Nimm nur so viele Hilfen, wie du brauchst. Schreibe auf dein Arbeitsblatt.",
+    "Von 1 Waffeleisen zu 2 Waffeleisen: Wir rechnen <b>mal 2</b>.",
+    "Die <b>grünen</b> Pfeile gehören zu den Waffeleisen.",
+    "Die <b>roten</b> Pfeile gehören zur Backzeit.",
+    "Links mal 2. Rechts rechnen wir umgekehrt: <b>geteilt durch 2</b>.",
+    "72 Minuten geteilt durch 2 sind <b>36 Minuten</b>.",
+    "Zur nächsten Zeile rechnen wir links wieder <b>mal 2</b>.",
+    "2 mal 2 sind <b>4 Waffeleisen</b>. Berechne jetzt die letzte Backzeit selbst."
+  ];
+  var hilfe = 0;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Bogenlängen für das Zeichnen der Pfeile
+  ["b-l1", "b-l2", "b-r1", "b-r2"].forEach(function (id) {
+    var b = $(id), l = Math.ceil(b.getTotalLength());
+    b.style.strokeDasharray = l;
+    b.parentNode.style.setProperty("--laenge", l);
+  });
+
+  function zeichne(ids) {                    // Pfeile neu zeichnen lassen
+    ids.forEach(function (id) {
+      var g = $(id);
+      g.classList.remove("zeichnen");
+      void g.getBoundingClientRect();        // Animation neu anstoßen
+      g.classList.add("zeichnen");
+    });
+  }
+  function zeige(idHilfe, idLuecke, an) {
+    $(idHilfe).classList.toggle("sichtbar", an);
+    if (idLuecke) $(idLuecke).classList.toggle("weg", an);
+  }
+
+  function stelleDar(vorher) {
+    zeige("h-l1", "l-l1", hilfe >= 1);
+    ["p-l1", "p-l2"].forEach(function (id) { $(id).classList.toggle("farbig", hilfe >= 2); });
+    ["p-r1", "p-r2"].forEach(function (id) { $(id).classList.toggle("farbig", hilfe >= 3); });
+    zeige("h-r1", "l-r1", hilfe >= 4);
+    zeige("h-36", "l-36", hilfe >= 5);
+    zeige("h-l2", "l-l2", hilfe >= 6);
+    zeige("h-4", "l-4", hilfe >= 7);
+    if (vorher < 2 && hilfe >= 2) zeichne(["p-l1", "p-l2"]);
+    if (vorher < 3 && hilfe >= 3) zeichne(["p-r1", "p-r2"]);
+
+    $("tipp").innerHTML = (hilfe ? "<b>Hilfe " + hilfe + ":</b> " : "") + TIPPS[hilfe];
+    $("zahl").textContent = "Hilfe " + hilfe + " von " + ANZAHL;
+    var p = "";
+    for (var i = 1; i <= ANZAHL; i++) p += '<i class="' + (i <= hilfe ? "an" : "") + '"></i>';
+    $("punkte").innerHTML = p;
+    $("weiter").disabled = hilfe >= ANZAHL;
+    $("zurueck").disabled = hilfe <= 0;
+    $("neu").disabled = hilfe <= 0;
+  }
+  function setze(n) { var v = hilfe; hilfe = Math.max(0, Math.min(ANZAHL, n)); stelleDar(v); }
+
+  $("weiter").addEventListener("click", function () { setze(hilfe + 1); });
+  $("zurueck").addEventListener("click", function () { setze(hilfe - 1); });
+  $("neu").addEventListener("click", function () { setze(0); });
+
+  var m = /hilfe=(\d+)/.exec(location.hash);
+  zeichne(["p-l1", "p-l2", "p-r1", "p-r2"]);   // beim Laden einmal zeichnen
+  hilfe = -1; setze(m ? parseInt(m[1], 10) : 0);
+})();
+</script>
+</body>
+</html>
