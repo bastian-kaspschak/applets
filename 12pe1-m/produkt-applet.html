@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wo liegt der Hochpunkt?</title>
+<!--
+  Applet "Wo liegt der Hochpunkt?", 12PE1 M, Stationen zur 2. Klausur
+  (04.12.2026), Station 5 und Station 3 d. Graph von f(t) = 60t · e^(-kt) mit
+  Tangente an der Stelle t. Die Ableitung f'(t) = (60 - 60k·t) · e^(-kt) wird in
+  ihre zwei Faktoren zerlegt angezeigt: Die Klammer wechselt das Vorzeichen, der
+  Faktor e^(-kt) ist immer positiv. Regler: Stelle t und Zahl k.
+  Eine Datei, kein Internet noetig, keine Bibliothek, keine Web-Fonts.
+-->
+<style>
+  :root { --rot: #B01A15; --stahl: #35638A; --oliv: #71803C; --corten: #C87A3A;
+          --grau: #B5B5B5; --text: #222; --hell: #f5f5f2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--text); background: #fff; line-height: 1.4; }
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex;
+           flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+  header .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  main { max-width: 1100px; margin: 0 auto; padding: 14px 18px 30px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  h2 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; margin: 18px 0 4px; }
+  p.lead { margin: 12px 0 12px; }
+  .m { font-family: "Cambria", "Georgia", "Times New Roman", serif; font-size: 1.05em; }
+  .m i { font-style: italic; }
+  .zwei { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; align-items: start; }
+  .zwei > * { min-width: 0; }
+  canvas { display: block; width: 100%; height: 400px; border: 1px solid var(--grau); background: #fff; touch-action: none; }
+  .term { font-size: 21px; text-align: center; margin: 2px 0 8px; }
+  .box { border: 1px solid var(--grau); background: var(--hell); padding: 8px 14px; }
+  .r { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "n z" "s s";
+       gap: 0 8px; align-items: center; font-size: 15px; margin: 4px 0 6px; }
+  .r .n { grid-area: n; font-weight: 600; }
+  .r .z { grid-area: z; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .r input[type=range] { grid-area: s; -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; margin: 0;
+                         height: 44px; background: transparent; cursor: pointer; }
+  .r input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #d3d8df; }
+  .r input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px;
+                         border-radius: 50%; background: var(--farbe, var(--stahl)); border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .r input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: #d3d8df; }
+  .r input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--farbe, var(--stahl));
+                         border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 15px; }
+  th, td { border: 1px solid var(--grau); padding: 7px 9px; text-align: right; font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: var(--hell); font-weight: 600; }
+  td.plus { color: var(--oliv); font-weight: 600; } td.minus { color: var(--rot); font-weight: 600; } td.null { font-weight: 600; }
+  .lage { margin-top: 10px; padding: 8px 12px; font-size: 15px; border-left: 4px solid var(--grau); }
+  .lage.plus { border-color: var(--oliv); } .lage.minus { border-color: var(--rot); }
+  ol { margin: 4px 0 0; padding-left: 1.4em; } ol li { margin: 4px 0; }
+  footer { font-size: 11px; color: #777; padding: 0 18px 12px; }
+  @media (max-width: 860px) { .zwei { grid-template-columns: 1fr; } canvas { height: 320px; } }
+  @media (max-width: 480px) { main { padding: 10px 10px 24px; } header { padding: 8px 10px; gap: 4px 16px; } canvas { height: 270px; } .term { font-size: 17px; } th, td { padding: 6px 5px; font-size: 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="k">Fach</span>Mathematik (Kaspschak)</div>
+  <div><span class="k">Kurs</span>12PE1 M</div>
+  <div><span class="k">Reihe</span>Ableiten mit e-Funktionen</div>
+  <div><span class="k">Thema</span>Station 5: Extrempunkt eines Produkts</div>
+</header>
+<main>
+  <h1>Wo liegt der Hochpunkt?</h1>
+  <p class="lead">Der Graph gehört zu <span class="m"><i>f</i>(<i>t</i>) = 60<i>t</i> · <i>e</i><sup>−<i>k</i>·<i>t</i></sup></span>. Verschiebe die Stelle <span class="m"><i>t</i></span> und beobachte die Tangente und die beiden Faktoren der Ableitung.</p>
+  <div class="zwei">
+    <div>
+      <div class="term m" id="term"></div>
+      <canvas id="graf" aria-label="Graph von f mit Tangente"></canvas>
+    </div>
+    <div>
+      <div class="box">
+        <div class="r" style="--farbe: var(--rot)">
+          <label class="n" for="rt">Stelle <span class="m"><i>t</i></span></label><span class="z" id="zt"></span>
+          <input type="range" id="rt" min="0" max="12" step="0.05" value="1">
+        </div>
+        <div class="r">
+          <label class="n" for="rk">Zahl <span class="m"><i>k</i></span> in der Hochzahl</label><span class="z" id="zk"></span>
+          <input type="range" id="rk" min="0.2" max="1" step="0.05" value="0.4">
+        </div>
+      </div>
+      <table>
+        <tr><th>an der Stelle <span id="tt"></span></th><th>Wert</th><th>Vorzeichen</th></tr>
+        <tr><td>Klammer <span class="m" id="kl"></span></td><td id="kw"></td><td id="kv"></td></tr>
+        <tr><td>Faktor <span class="m"><i>e</i><sup>−<i>k</i>·<i>t</i></sup></span></td><td id="ew"></td><td id="ev" class="plus">+</td></tr>
+        <tr><td>Ableitung <span class="m"><i>f</i>′(<i>t</i>)</span></td><td id="aw"></td><td id="av"></td></tr>
+        <tr><td>Funktionswert <span class="m"><i>f</i>(<i>t</i>)</span></td><td id="fw"></td><td></td></tr>
+      </table>
+      <div class="lage" id="lage"></div>
+    </div>
+  </div>
+  <h2>Aufgaben</h2>
+  <ol>
+    <li>Stelle <span class="m"><i>k</i> = 0,4</span> ein. Bestimme die Stelle, an der die Klammer null wird. Vergleiche mit deiner Rechnung aus Station 5 a.</li>
+    <li>Verschiebe <span class="m"><i>t</i></span> über den ganzen Bereich. Gib an, welches Vorzeichen der Faktor <span class="m"><i>e</i><sup>−<i>k</i>·<i>t</i></sup></span> hat. Begründe damit, dass allein die Klammer über das Vorzeichen von <span class="m"><i>f</i>′(<i>t</i>)</span> entscheidet.</li>
+    <li>Lies das Vorzeichen von <span class="m"><i>f</i>′(<i>t</i>)</span> links und rechts von der Stelle aus Aufgabe 1 ab. Entscheide, ob dort ein Hochpunkt oder ein Tiefpunkt liegt.</li>
+    <li>Stelle <span class="m"><i>t</i> = 6</span> ein. Lies <span class="m"><i>f</i>′(6)</span> ab und vergleiche mit Station 5 b.</li>
+    <li>Verändere <span class="m"><i>k</i></span>. Beschreibe, wie sich die Lage des Hochpunkts verändert, und prüfe deine Beschreibung an der Klammer.</li>
+  </ol>
+</main>
+<footer>Kaspschak · applets · 12pe1-m · produkt-applet</footer>
+<script>
+"use strict";
+const TMAX = 12, A = 60;
+const $ = id => document.getElementById(id);
+const de = (v, d) => v.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const st = { t: 1, k: 0.4 };
+const f = t => A * t * Math.exp(-st.k * t);
+const klammer = t => A - A * st.k * t;
+const fs = t => klammer(t) * Math.exp(-st.k * t);
+const zeichen = v => Math.abs(v) < 1e-9 ? "0" : v > 0 ? "+" : "−";
+const klasse = v => Math.abs(v) < 1e-9 ? "null" : v > 0 ? "plus" : "minus";
+
+function anzeigen() {
+  st.t = +$("rt").value; st.k = +$("rk").value;
+  const ak = de(A * st.k, A * st.k % 1 ? 1 : 0);
+  $("zt").textContent = de(st.t, 2); $("zk").textContent = de(st.k, 2); $("tt").textContent = "t = " + de(st.t, 2);
+  $("term").innerHTML = `<i>f</i>′(<i>t</i>) = (60 − ${ak}<i>t</i>) · <i>e</i><sup>−${de(st.k, 2)}<i>t</i></sup>`;
+  $("kl").innerHTML = `(60 − ${ak}<i>t</i>)`;
+  const kw = klammer(st.t), ew = Math.exp(-st.k * st.t), aw = fs(st.t);
+  $("kw").textContent = de(kw, 2); $("kv").textContent = zeichen(kw); $("kv").className = klasse(kw);
+  $("ew").textContent = de(ew, 4);
+  $("aw").textContent = de(aw, 2); $("av").textContent = zeichen(aw); $("av").className = klasse(aw);
+  $("fw").textContent = de(f(st.t), 2);
+  const lage = $("lage");
+  if (Math.abs(kw) < 1e-9) { lage.className = "lage"; lage.textContent = "Die Klammer ist null: waagerechte Tangente."; }
+  else if (kw > 0) { lage.className = "lage plus"; lage.textContent = "Die Klammer ist positiv: Der Graph steigt."; }
+  else { lage.className = "lage minus"; lage.textContent = "Die Klammer ist negativ: Der Graph fällt."; }
+  zeichnen();
+}
+
+function zeichnen() {
+  const cv = $("graf"), ctx = cv.getContext("2d");
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  const max = A / st.k / Math.E, YM = Math.ceil(max * 1.15 / 20) * 20, L = 50, R = 14, T = 14, B = 40;
+  const X = t => L + t / TMAX * (w - L - R), Y = v => h - B - v / YM * (h - B - T);
+  ctx.font = "12px Segoe UI, Roboto, Arial, sans-serif";
+  for (let t = 0; t <= TMAX; t++) {
+    ctx.strokeStyle = "#e6e6e6"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(t), Y(0)); ctx.lineTo(X(t), Y(YM)); ctx.stroke();
+    ctx.fillStyle = "#555"; ctx.textAlign = "center"; ctx.fillText(t, X(t), Y(0) + 16);
+  }
+  const schritt = YM > 160 ? 40 : 20;
+  for (let v = 0; v <= YM + 1e-9; v += schritt) {
+    ctx.strokeStyle = "#e6e6e6"; ctx.beginPath(); ctx.moveTo(X(0), Y(v)); ctx.lineTo(X(TMAX), Y(v)); ctx.stroke();
+    ctx.fillStyle = "#555"; ctx.textAlign = "right"; ctx.fillText(v, X(0) - 6, Y(v) + 4);
+  }
+  ctx.strokeStyle = "#26261E"; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(X(0), Y(YM)); ctx.lineTo(X(0), Y(0)); ctx.lineTo(X(TMAX), Y(0)); ctx.stroke();
+  ctx.fillStyle = "#333"; ctx.textAlign = "right"; ctx.fillText("t", X(TMAX), Y(0) + 32);
+  ctx.textAlign = "left"; ctx.fillText("f(t)", X(0) + 6, T + 10);
+  // Graph
+  ctx.strokeStyle = "#35638A"; ctx.lineWidth = 2.6; ctx.beginPath();
+  for (let i = 0; i <= 600; i++) { const t = i / 600 * TMAX; i ? ctx.lineTo(X(t), Y(f(t))) : ctx.moveTo(X(t), Y(f(t))); }
+  ctx.stroke();
+  // Tangente an der Stelle t (im Zeichenbereich abgeschnitten)
+  const m = fs(st.t), y0 = f(st.t), farbe = Math.abs(m) < 1e-9 ? "#444" : m > 0 ? "#71803C" : "#B01A15";
+  ctx.save(); ctx.beginPath(); ctx.rect(X(0), Y(YM), X(TMAX) - X(0), Y(0) - Y(YM)); ctx.clip();
+  ctx.strokeStyle = farbe; ctx.lineWidth = 1.8; ctx.beginPath();
+  ctx.moveTo(X(st.t - 2), Y(y0 - 2 * m)); ctx.lineTo(X(st.t + 2), Y(y0 + 2 * m)); ctx.stroke(); ctx.restore();
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = "#888"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(X(st.t), Y(0)); ctx.lineTo(X(st.t), Y(y0)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(X(st.t), Y(y0), 6, 0, 2 * Math.PI); ctx.fill();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+// Ziehen im Graphen setzt die Stelle
+const cvs = $("graf");
+function ziehen(e) {
+  const r = cvs.getBoundingClientRect(), L = 50, R = 14;
+  const t = Math.min(TMAX, Math.max(0, (e.clientX - r.left - L) / (r.width - L - R) * TMAX));
+  $("rt").value = Math.round(t * 20) / 20; anzeigen();
+}
+cvs.addEventListener("pointerdown", e => { cvs.setPointerCapture(e.pointerId); ziehen(e); });
+cvs.addEventListener("pointermove", e => { if (e.buttons) ziehen(e); });
+$("rt").addEventListener("input", anzeigen); $("rk").addEventListener("input", anzeigen);
+window.addEventListener("resize", zeichnen);
+anzeigen();
+</script>
+</body>
+</html>

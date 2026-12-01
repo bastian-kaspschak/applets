@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gleich viel dazu oder gleicher Faktor?</title>
+<!--
+  Applet "Gleich viel dazu oder gleicher Faktor?", 12PE1 M, Stationen zur
+  2. Klausur (04.12.2026), Station 4. Startwert 100, Regler fuer die Aenderung
+  in Prozent je Schritt und fuer die Zahl der Schritte. Zwei Verlaeufe im
+  Vergleich: linear (in jedem Schritt gleich viel dazu) und exponentiell (in
+  jedem Schritt derselbe Faktor). Anzeige: Faktor fuer einen Schritt, Faktor
+  fuer n Schritte, Aenderung in Prozent nach n Schritten.
+  Eine Datei, kein Internet noetig, keine Bibliothek, keine Web-Fonts.
+-->
+<style>
+  :root { --rot: #B01A15; --stahl: #35638A; --oliv: #71803C; --corten: #C87A3A;
+          --grau: #B5B5B5; --text: #222; --hell: #f5f5f2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--text); background: #fff; line-height: 1.4; }
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex;
+           flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+  header .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  main { max-width: 1100px; margin: 0 auto; padding: 14px 18px 30px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  h2 { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; margin: 18px 0 4px; }
+  p.lead { margin: 12px 0 12px; }
+  .m { font-family: "Cambria", "Georgia", "Times New Roman", serif; font-size: 1.05em; }
+  .zwei { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; align-items: start; }
+  .zwei > * { min-width: 0; }
+  canvas { display: block; width: 100%; height: 400px; border: 1px solid var(--grau); background: #fff; }
+  .box { border: 1px solid var(--grau); background: var(--hell); padding: 8px 14px; }
+  .r { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "n z" "s s";
+       gap: 0 8px; align-items: center; font-size: 15px; margin: 4px 0 6px; }
+  .r .n { grid-area: n; font-weight: 600; }
+  .r .z { grid-area: z; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .r input[type=range] { grid-area: s; -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; margin: 0;
+                         height: 44px; background: transparent; cursor: pointer; }
+  .r input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #d3d8df; }
+  .r input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px;
+                         border-radius: 50%; background: var(--farbe, var(--stahl)); border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .r input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: #d3d8df; }
+  .r input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--farbe, var(--stahl));
+                         border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  table { border-collapse: collapse; width: 100%; margin-top: 10px; font-size: 15px; }
+  th, td { border: 1px solid var(--grau); padding: 7px 9px; text-align: right; font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: var(--hell); font-weight: 600; }
+  .lin { color: var(--corten); } .exp { color: var(--stahl); }
+  ol { margin: 4px 0 0; padding-left: 1.4em; } ol li { margin: 4px 0; }
+  footer { font-size: 11px; color: #777; padding: 0 18px 12px; }
+  @media (max-width: 860px) { .zwei { grid-template-columns: 1fr; } canvas { height: 320px; } }
+  @media (max-width: 480px) { main { padding: 10px 10px 24px; } header { padding: 8px 10px; gap: 4px 16px; } canvas { height: 270px; } th, td { padding: 6px 5px; font-size: 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="k">Fach</span>Mathematik (Kaspschak)</div>
+  <div><span class="k">Kurs</span>12PE1 M</div>
+  <div><span class="k">Reihe</span>Exponentialfunktionen</div>
+  <div><span class="k">Thema</span>Station 4: Prozent über mehrere Schritte</div>
+</header>
+<main>
+  <h1>Gleich viel dazu oder gleicher Faktor?</h1>
+  <p class="lead">Ein Bestand startet bei 100. Stelle ein, um wie viel Prozent er sich in jedem Schritt ändert und wie viele Schritte vergehen. Vergleiche die beiden Verläufe.</p>
+  <div class="zwei">
+    <div><canvas id="graf" aria-label="Linearer und exponentieller Verlauf im Vergleich"></canvas></div>
+    <div>
+      <div class="box">
+        <div class="r">
+          <label class="n" for="rp">Änderung je Schritt</label><span class="z" id="zp"></span>
+          <input type="range" id="rp" min="-50" max="50" step="1" value="18">
+        </div>
+        <div class="r" style="--farbe: var(--rot)">
+          <label class="n" for="rn">Schritte <span class="m"><i>n</i></span></label><span class="z" id="zn"></span>
+          <input type="range" id="rn" min="0" max="20" step="1" value="5">
+        </div>
+      </div>
+      <table>
+        <tr><th></th><th class="lin">gleich viel dazu</th><th class="exp">gleicher Faktor</th></tr>
+        <tr><td>in einem Schritt</td><td id="l1"></td><td id="e1"></td></tr>
+        <tr><td>Bestand nach <span id="tn"></span></td><td id="ln" class="lin"></td><td id="en" class="exp"></td></tr>
+        <tr><td>Faktor für alle Schritte</td><td id="lf"></td><td id="ef"></td></tr>
+        <tr><td>Änderung insgesamt</td><td id="lp" class="lin"></td><td id="ep" class="exp"></td></tr>
+      </table>
+    </div>
+  </div>
+  <h2>Aufgaben</h2>
+  <ol>
+    <li>Stelle +18 % und 5 Schritte ein. Lies ab, um wie viel Prozent der Bestand bei gleichem Faktor insgesamt wächst. Vergleiche mit deinem Ergebnis aus Station 4 d.</li>
+    <li>Stelle +18 % ein und verändere nur die Schritte. Beschreibe, wie sich der Abstand der beiden Verläufe entwickelt.</li>
+    <li>Stelle −36 % ein. Bestimme, nach wie vielen Schritten bei gleichem Faktor weniger als 10 % des Startwerts übrig sind. Vergleiche mit Station 4 f.</li>
+    <li>Stelle −36 % und 4 Schritte ein. Erkläre, warum „gleich viel weg“ hier kein sinnvolles Ergebnis liefert.</li>
+  </ol>
+</main>
+<footer>Kaspschak · applets · 12pe1-m · prozent-schritte-applet</footer>
+<script>
+"use strict";
+const NMAX = 20, START = 100;
+const $ = id => document.getElementById(id);
+const de = (v, d) => v.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const vz = v => (v > 0 ? "+" : v < 0 ? "−" : "±") + de(Math.abs(v), Math.abs(v) >= 1000 ? 0 : 1) + " %";
+const st = { p: 18, n: 5 };
+const b = () => 1 + st.p / 100;
+const lin = n => START + n * st.p;          // in jedem Schritt p % VOM STARTWERT
+const exp = n => START * Math.pow(b(), n);  // in jedem Schritt p % vom aktuellen Bestand
+
+function anzeigen() {
+  st.p = +$("rp").value; st.n = +$("rn").value;
+  $("zp").textContent = vz(st.p).replace(",0 %", " %"); $("zn").textContent = st.n;
+  $("tn").textContent = st.n + (st.n === 1 ? " Schritt" : " Schritten");
+  $("l1").textContent = (st.p >= 0 ? "+ " : "− ") + de(Math.abs(st.p), 0);
+  $("e1").textContent = "· " + de(b(), 2);
+  $("ln").textContent = de(lin(st.n), 1); $("en").textContent = de(exp(st.n), 1);
+  $("lf").textContent = "–"; $("ef").innerHTML = de(b(), 2) + "<sup>" + st.n + "</sup> ≈ " + de(Math.pow(b(), st.n), 4);
+  $("lp").textContent = vz(lin(st.n) - START); $("ep").textContent = vz(exp(st.n) - START);
+  zeichnen();
+}
+
+function obergrenze() {
+  const m = Math.max(START, lin(NMAX), Math.min(exp(NMAX), START * 12)) * 1.05;
+  const e = Math.pow(10, Math.floor(Math.log10(m)));
+  for (const s of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (s * e >= m) return s * e;
+  return 10 * e;
+}
+
+function zeichnen() {
+  const cv = $("graf"), ctx = cv.getContext("2d");
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  const YM = obergrenze(), YU = Math.min(0, Math.floor(lin(NMAX) / 100) * 100), L = 56, R = 14, T = 30, B = 40;
+  const X = n => L + n / NMAX * (w - L - R), Y = v => h - B - (v - YU) / (YM - YU) * (h - B - T);
+  ctx.font = "12px Segoe UI, Roboto, Arial, sans-serif";
+  for (let n = 0; n <= NMAX; n += 2) {
+    ctx.strokeStyle = "#e6e6e6"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(n), Y(YU)); ctx.lineTo(X(n), Y(YM)); ctx.stroke();
+    ctx.fillStyle = "#555"; ctx.textAlign = "center"; ctx.fillText(n, X(n), h - B + 16);
+  }
+  const schritt = (YM - YU) / 8 > 150 ? 500 : (YM - YU) / 8 > 60 ? 200 : (YM - YU) / 8 > 25 ? 100 : (YM - YU) / 8 > 12 ? 50 : 20;
+  for (let v = Math.ceil(YU / schritt) * schritt; v <= YM + 1e-9; v += schritt) {
+    ctx.strokeStyle = v === 0 ? "#888" : "#e6e6e6"; ctx.beginPath(); ctx.moveTo(X(0), Y(v)); ctx.lineTo(X(NMAX), Y(v)); ctx.stroke();
+    ctx.fillStyle = "#555"; ctx.textAlign = "right"; ctx.fillText(de(v, 0), X(0) - 6, Y(v) + 4);
+  }
+  ctx.strokeStyle = "#26261E"; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(X(0), Y(YM)); ctx.lineTo(X(0), Y(YU)); ctx.stroke();
+  ctx.fillStyle = "#333"; ctx.textAlign = "right"; ctx.fillText("Schritte n", X(NMAX), h - B + 32);
+  ctx.textAlign = "left"; ctx.fillText("Bestand", 8, 16);
+  // Legende
+  ctx.font = "bold 13px Segoe UI, Roboto, Arial, sans-serif";
+  ctx.fillStyle = "#C87A3A"; ctx.fillText("gleich viel dazu", L + 70, 16);
+  ctx.fillStyle = "#35638A"; ctx.fillText("gleicher Faktor", L + 200, 16);
+  ctx.font = "12px Segoe UI, Roboto, Arial, sans-serif";
+  const kurve = (f, farbe) => {
+    ctx.strokeStyle = farbe; ctx.lineWidth = 2.4; ctx.beginPath(); let an = false;
+    for (let n = 0; n <= NMAX; n++) { const v = f(n); if (v > YM * 1.001) break;
+      if (!an) { ctx.moveTo(X(n), Y(v)); an = true; } else ctx.lineTo(X(n), Y(v)); }
+    ctx.stroke(); ctx.fillStyle = farbe;
+    for (let n = 0; n <= NMAX; n++) { const v = f(n); if (v > YM * 1.001) break;
+      ctx.beginPath(); ctx.arc(X(n), Y(v), n === st.n ? 6.5 : 3, 0, 2 * Math.PI); ctx.fill(); }
+  };
+  kurve(lin, "#C87A3A"); kurve(exp, "#35638A");
+  // gewaehlter Schritt
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = "#B01A15"; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(X(st.n), Y(YU)); ctx.lineTo(X(st.n), Y(YM)); ctx.stroke(); ctx.setLineDash([]);
+}
+
+$("rp").addEventListener("input", anzeigen); $("rn").addEventListener("input", anzeigen);
+window.addEventListener("resize", zeichnen);
+anzeigen();
+</script>
+</body>
+</html>
