@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mindestpreis und Höchstpreis auf dem Markt</title>
+<!--
+  Applet "Mindestpreis und Hoechstpreis auf dem Markt", 11WI2 M, zu den
+  Stationen 1, 2 und 5 c der Klausurvorbereitung. Markt waehlen, Mindestpreis
+  oder Hoechstpreis waehlen, Preis einstellen: Das Applet zeigt nachgefragte und
+  angebotene Menge, Art und Groesse des Ueberhangs und ob der Preis ueberhaupt
+  wirkt. Die Kennwerte bleiben verdeckt, bis man sie zur Kontrolle aufdeckt.
+  Aufgaben und Rechenweg stehen auf dem Stationsblatt.
+  Eine Datei, kein Internet noetig, keine Bibliothek, keine Web-Fonts.
+-->
+<style>
+  :root { --rot: #B01A15; --stahl: #35638A; --oliv: #71803C; --corten: #C87A3A;
+          --grau: #B5B5B5; --text: #222; --hell: #f5f5f2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--text); background: #fff; line-height: 1.4; }
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex;
+           flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+  header .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  main { max-width: 1060px; margin: 0 auto; padding: 14px 18px 30px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  p.lead { margin: 12px 0 14px; }
+  .m { font-family: "Cambria", "Georgia", "Times New Roman", serif; font-size: 1.05em; }
+  .m i { font-style: italic; }
+  .wahl { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 10px; font-size: 15px; }
+  .wahl label { font-weight: 600; flex: 0 0 auto; }
+  select { font: inherit; font-size: 16px; padding: 8px 6px; border: 1px solid var(--grau); background: #fff;
+           min-height: 44px; flex: 1 1 220px; min-width: 0; max-width: 360px; }
+  .funk { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0 0 10px; font-size: 15px; }
+  .funk .n { color: var(--rot); } .funk .a { color: var(--stahl); }
+  .funk .einh { font-family: "Segoe UI", Roboto, Arial, sans-serif; font-size: 13px; color: #555; }
+  .zwei { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; align-items: start; }
+  .zwei > * { min-width: 0; }
+  canvas { display: block; width: 100%; height: 380px; border: 1px solid var(--grau); background: #fff; touch-action: none; }
+  .box { border: 1px solid var(--grau); background: var(--hell); padding: 10px 14px; }
+  .art { display: flex; gap: 8px; margin-bottom: 10px; }
+  button { font: inherit; font-size: 15px; padding: 8px 12px; border: 1px solid var(--corten); min-height: 44px;
+           background: #fff; color: var(--corten); cursor: pointer; border-radius: 0; flex: 1; }
+  button:hover { background: #fbf1e8; }
+  button[aria-pressed=true] { background: var(--corten); color: #fff; }
+  .r { display: grid; grid-template-columns: 1fr auto auto; grid-template-areas: "n z e" "s s s";
+       gap: 2px 8px; align-items: center; font-size: 15px; }
+  .r .n { grid-area: n; font-weight: 600; }
+  .r input[type=range] { grid-area: s; -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; margin: 0;
+                         height: 44px; background: transparent; cursor: pointer; accent-color: var(--corten); }
+  .r input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #d3d8df; }
+  .r input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; margin-top: -11px;
+                         border-radius: 50%; background: var(--corten); border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .r input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: #d3d8df; }
+  .r input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: var(--corten);
+                         border: 3px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .r input[type=number] { grid-area: z; font: inherit; font-size: 16px; padding: 8px 6px; border: 1px solid var(--grau);
+                          width: 5.5em; min-width: 0; font-variant-numeric: tabular-nums; }
+  .r .e { grid-area: e; color: #666; }
+  .werte { margin-top: 12px; font-size: 15px; }
+  .werte .z { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #ddd; }
+  .werte .lbl { font-size: 11px; letter-spacing: .1em; color: #777; text-transform: uppercase; align-self: center; }
+  .werte .zahl { font-weight: 600; font-variant-numeric: tabular-nums; font-size: 17px; text-align: right; }
+  .werte .n .zahl { color: var(--rot); } .werte .a .zahl { color: var(--stahl); }
+  .lage { margin-top: 12px; padding: 10px 12px; font-size: 15px; border-left: 4px solid var(--grau); background: #fff; }
+  .lage.ueber { border-color: var(--corten); } .lage.fehlt { border-color: #7a4fa0; } .lage.gleich { border-color: var(--oliv); }
+  .kontrolle { margin-top: 14px; }
+  .kontrolle button { width: 100%; border-color: var(--oliv); color: #55612b; }
+  .kontrolle button:hover { background: #f1f4e6; }
+  .kontrolle button[aria-pressed=true] { background: var(--oliv); color: #fff; }
+  .kontrolle .werte .zahl { color: #55612b; }
+  footer { font-size: 11px; color: #777; padding: 0 18px 12px; }
+  @media (max-width: 820px) { .zwei { grid-template-columns: 1fr; } canvas { height: 320px; } }
+  @media (max-width: 480px) { main { padding: 10px 10px 24px; } header { padding: 8px 10px; gap: 4px 16px; } canvas { height: 270px; } }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="k">Fach</span>Mathematik (Kaspschak)</div>
+  <div><span class="k">Kurs</span>11WI2 M</div>
+  <div><span class="k">Reihe</span>Von Daten zu Funktionen I · Markt und Preis</div>
+  <div><span class="k">Thema</span>Klausurvorbereitung · Station 1, 2 und 5</div>
+</header>
+<main>
+  <h1>Mindestpreis und Höchstpreis auf dem Markt</h1>
+  <p class="lead">Wähle einen Markt. Rechne zuerst auf dem Stationsblatt. Stelle dann den festgelegten Preis ein und prüfe deine Mengen und den Überhang.</p>
+  <div class="wahl">
+    <label for="markt">Markt</label>
+    <select id="markt"></select>
+  </div>
+  <div class="funk m">
+    <span class="n" id="tn"></span>
+    <span class="a" id="ta"></span>
+    <span class="einh"><span class="m"><i>x</i></span> in ME · <span class="m"><i>p</i></span> in GE/ME</span>
+  </div>
+  <div class="zwei">
+    <canvas id="graf" aria-label="Graphen von Nachfrage- und Angebotsfunktion mit Preislinie"></canvas>
+    <div>
+      <div class="box">
+        <div class="art">
+          <button id="bmin" aria-pressed="true">Mindestpreis</button>
+          <button id="bmax" aria-pressed="false">Höchstpreis</button>
+        </div>
+        <div class="r">
+          <label class="n" for="regler" id="rlabel">Mindestpreis</label>
+          <input type="range" id="regler" min="0" max="10" step="0.1" value="6">
+          <input type="number" id="zahl" min="0" max="10" step="0.1" value="6" inputmode="decimal" aria-label="Preis in GE/ME">
+          <span class="e">GE/ME</span>
+        </div>
+      </div>
+      <div class="werte">
+        <div class="z n"><span class="lbl">Nachgefragte Menge</span><span class="zahl" id="wn"></span></div>
+        <div class="z a"><span class="lbl">Angebotene Menge</span><span class="zahl" id="wa"></span></div>
+      </div>
+      <div class="lage" id="lage"></div>
+      <div class="kontrolle">
+        <button id="bk" aria-pressed="false">Kennwerte zur Kontrolle zeigen</button>
+        <div class="werte" id="kw" hidden>
+          <div class="z"><span class="lbl">Höchstpreis</span><span class="zahl" id="k1"></span></div>
+          <div class="z"><span class="lbl">Sättigungsmenge</span><span class="zahl" id="k2"></span></div>
+          <div class="z"><span class="lbl">Mindestangebotspreis</span><span class="zahl" id="k3"></span></div>
+          <div class="z"><span class="lbl">Marktgleichgewicht</span><span class="zahl" id="k4"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>Kaspschak · applets · 11wi2-m · markt-preis-applet</footer>
+<script>
+"use strict";
+// p_n(x) = -a x + b,  p_a(x) = c x + d;  start = Preis beim Öffnen, art = "min" | "max"
+const MAERKTE = [
+  { name: "Station 1",            a: 0.25, b: 7,    c: 0.5,  d: 1,   start: 6,  art: "min" },
+  { name: "Station 2",            a: 0.4,  b: 12,   c: 0.1,  d: 4,   start: 7,  art: "min" },
+  { name: "Station 5, Aufgabe c", a: 0.45, b: 22.4, c: 0.35, d: 5.2, start: 15, art: "min" },
+  { name: "Übung A",              a: 0.5,  b: 9,    c: 0.25, d: 3,   start: 7,  art: "min" },
+  { name: "Übung B",              a: 0.3,  b: 12,   c: 0.2,  d: 4,   start: 5,  art: "max" }
+];
+const $ = id => document.getElementById(id);
+const runde = v => Math.round(v * 100 + 1e-6) / 100;
+const de = v => runde(v).toLocaleString("de-DE", { maximumFractionDigits: 2 }).replace("-", "−");
+const nett = v => { const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+
+const regler = $("regler"), zahl = $("zahl"), cv = $("graf"), ctx = cv.getContext("2d");
+let M = MAERKTE[0], preis = 6, art = "min", kennwerte = false, XMAX = 30, PMAX = 8, XS = 2, PS = 1;
+
+const nachfrage = p => Math.max(0, (M.b - p) / M.a);
+const angebot   = p => Math.max(0, (p - M.d) / M.c);
+const xG = () => (M.b - M.d) / (M.a + M.c);
+const pG = () => M.c * xG() + M.d;
+
+MAERKTE.forEach((m, i) => { const o = document.createElement("option"); o.value = i; o.textContent = m.name; $("markt").appendChild(o); });
+
+function term(name, index, steig, abschn) {
+  return "<i>" + name + "</i><sub>" + index + "</sub>(<i>x</i>) = " + de(steig) + "<i>x</i> + " + de(abschn);
+}
+function waehleMarkt(i) {
+  M = MAERKTE[i]; kennwerte = false;
+  $("tn").innerHTML = term("p", "n", -M.a, M.b);
+  $("ta").innerHTML = term("p", "a", M.c, M.d);
+  const xs = M.b / M.a;
+  XS = nett(xs / 7); XMAX = Math.ceil(xs * 1.04 / XS) * XS;
+  PS = nett(M.b / 7); PMAX = Math.ceil(M.b * 1.08 / PS) * PS;
+  regler.max = zahl.max = PMAX;
+  $("k1").textContent = de(M.b) + " GE/ME";
+  $("k2").textContent = de(xs) + " ME";
+  $("k3").textContent = de(M.d) + " GE/ME";
+  $("k4").textContent = "S(" + de(xG()) + " | " + de(pG()) + ")";
+  setzeArt(M.art, true); setzen(M.start);
+}
+function setzeArt(a, still) {
+  art = a;
+  $("bmin").setAttribute("aria-pressed", a === "min"); $("bmax").setAttribute("aria-pressed", a === "max");
+  $("rlabel").textContent = a === "min" ? "Mindestpreis" : "Höchstpreis";
+  if (!still) { zeichnen(); anzeigen(); }
+}
+function setzen(p) {
+  if (!isFinite(p)) return;
+  preis = runde(Math.min(PMAX, Math.max(0, p)));
+  regler.value = preis; zahl.value = preis;
+  zeichnen(); anzeigen();
+}
+$("markt").addEventListener("change", e => waehleMarkt(+e.target.value));
+$("bmin").addEventListener("click", () => setzeArt("min"));
+$("bmax").addEventListener("click", () => setzeArt("max"));
+regler.addEventListener("input", () => setzen(parseFloat(regler.value)));
+zahl.addEventListener("change", () => setzen(parseFloat(String(zahl.value).replace(",", "."))));
+$("bk").addEventListener("click", () => { kennwerte = !kennwerte; zeichnen(); anzeigen(); });
+
+function anzeigen() {
+  const xn = nachfrage(preis), xa = angebot(preis), g = pG(), lage = $("lage");
+  $("wn").textContent = de(xn) + " ME";
+  $("wa").textContent = de(xa) + " ME";
+  const name = art === "min" ? "Mindestpreis" : "Höchstpreis";
+  if (Math.abs(preis - g) < 0.005) {
+    lage.className = "lage gleich";
+    lage.textContent = "Der " + name + " ist genau der Gleichgewichtspreis. Kein Überhang.";
+  } else if (art === "min" && preis < g) {
+    lage.className = "lage gleich";
+    lage.textContent = "Der Mindestpreis wirkt nicht: Er liegt unter dem Gleichgewichtspreis. Der Markt bleibt im Gleichgewicht. Kein Überhang.";
+  } else if (art === "max" && preis > g) {
+    lage.className = "lage gleich";
+    lage.textContent = "Der Höchstpreis wirkt nicht: Er liegt über dem Gleichgewichtspreis. Der Markt bleibt im Gleichgewicht. Kein Überhang.";
+  } else if (art === "min") {
+    lage.className = "lage ueber";
+    lage.textContent = "Angebotsüberhang: " + de(xa) + " − " + de(xn) + " = " + de(runde(xa) - runde(xn)) + " ME";
+  } else {
+    lage.className = "lage fehlt";
+    lage.textContent = "Nachfrageüberhang: " + de(xn) + " − " + de(xa) + " = " + de(runde(xn) - runde(xa)) + " ME";
+  }
+  $("kw").hidden = !kennwerte;
+  $("bk").setAttribute("aria-pressed", kennwerte);
+  $("bk").textContent = kennwerte ? "Kennwerte verbergen" : "Kennwerte zur Kontrolle zeigen";
+}
+
+const RAND = { L: 46, R: 16, T: 14, B: 40 };
+function zeichnen() {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  const { L, R, T, B } = RAND, normal = "12px Segoe UI, Roboto, Arial, sans-serif";
+  const X = x => L + x / XMAX * (w - L - R), Y = p => h - B - p / PMAX * (h - B - T);
+  ctx.font = normal;
+  const eng = w < 430;
+  for (let i = 0; i * XS / 2 <= XMAX + 1e-9; i++) {
+    const x = i * XS / 2;
+    ctx.strokeStyle = i % 2 ? "#f0f0f0" : "#e0e0e0"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(X(x), Y(0)); ctx.lineTo(X(x), Y(PMAX)); ctx.stroke();
+    if (i % 2 === 0 && !(eng && i % 4)) { ctx.fillStyle = "#555"; ctx.textAlign = "center"; ctx.fillText(de(x), X(x), Y(0) + 16); }
+  }
+  for (let i = 0; i * PS / 2 <= PMAX + 1e-9; i++) {
+    const p = i * PS / 2;
+    ctx.strokeStyle = i % 2 ? "#f0f0f0" : "#e0e0e0";
+    ctx.beginPath(); ctx.moveTo(X(0), Y(p)); ctx.lineTo(X(XMAX), Y(p)); ctx.stroke();
+    if (i % 2 === 0) { ctx.fillStyle = "#555"; ctx.textAlign = "right"; ctx.fillText(de(p), X(0) - 6, Y(p) + 4); }
+  }
+  ctx.strokeStyle = "#26261E"; ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(X(0), Y(PMAX)); ctx.lineTo(X(0), Y(0)); ctx.lineTo(X(XMAX), Y(0)); ctx.stroke();
+  ctx.fillStyle = "#333"; ctx.textAlign = "right"; ctx.fillText("x in ME", X(XMAX), Y(0) + 32);
+  ctx.save(); ctx.translate(12, Y(PMAX / 2)); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center";
+  ctx.fillText("p in GE/ME", 0, 0); ctx.restore();
+  // Geraden (Angebot endet am oberen oder rechten Rand)
+  const xs = M.b / M.a, xaEnde = Math.min(XMAX, (PMAX - M.d) / M.c);
+  const gerade = (farbe, x1, p1, x2, p2) => {
+    ctx.strokeStyle = farbe; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(X(x1), Y(p1)); ctx.lineTo(X(x2), Y(p2)); ctx.stroke();
+  };
+  gerade("#B01A15", 0, M.b, xs, 0);
+  gerade("#35638A", 0, M.d, xaEnde, M.c * xaEnde + M.d);
+  const name = (farbe, index, x, p, dx, dy, aus) => {
+    ctx.fillStyle = farbe; ctx.textAlign = aus; ctx.font = "italic 15px Cambria, Georgia, serif";
+    ctx.fillText("p" + index + "(x)", X(x) + dx, Y(p) + dy); ctx.font = normal;
+  };
+  name("#B01A15", "ₙ", xs * 0.8, M.b * 0.2, 8, -6, "left");
+  name("#35638A", "ₐ", xaEnde * 0.93, M.c * xaEnde * 0.93 + M.d, -4, -10, "right");
+  // Preislinie
+  const xn = nachfrage(preis), xa = angebot(preis), g = pG();
+  ctx.setLineDash([6, 5]); ctx.strokeStyle = "#C87A3A"; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(X(0), Y(preis)); ctx.lineTo(X(XMAX), Y(preis)); ctx.stroke();
+  ctx.setLineDash([]);
+  // Überhang als Balken, nur wenn der Preis wirkt
+  const wirkt = (art === "min" && preis > g + 0.005) || (art === "max" && preis < g - 0.005);
+  if (wirkt) {
+    ctx.strokeStyle = art === "min" ? "rgba(200,122,58,.55)" : "rgba(122,79,160,.5)"; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(X(Math.min(xn, xa)), Y(preis)); ctx.lineTo(X(Math.min(XMAX, Math.max(xn, xa))), Y(preis)); ctx.stroke();
+  }
+  const punkt = (x, p, farbe, lot) => {
+    if (lot) { ctx.setLineDash([3, 3]); ctx.strokeStyle = farbe; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(X(x), Y(p)); ctx.lineTo(X(x), Y(0)); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(X(x), Y(p), 5.5, 0, 2 * Math.PI); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5; ctx.stroke();
+  };
+  if (preis < M.b && preis > 0) punkt(xn, preis, "#B01A15", true);
+  if (preis > M.d && xa <= XMAX) punkt(xa, preis, "#35638A", true);
+  const schild = (text, farbe, px, py, aus) => {
+    ctx.font = "bold 13px Segoe UI, Roboto, Arial, sans-serif"; ctx.textAlign = aus;
+    const b = ctx.measureText(text).width + 8, x0 = aus === "right" ? px - b + 4 : aus === "center" ? px - b / 2 : px - 4;
+    ctx.fillStyle = "rgba(255,255,255,.88)"; ctx.fillRect(x0, py - 13, b, 18);
+    ctx.fillStyle = farbe; ctx.fillText(text, px, py);
+  };
+  schild(de(preis) + " GE/ME", "#C87A3A", X(XMAX) - 4, Y(preis) - 8, "right");
+  // Kennwerte zur Kontrolle
+  if (kennwerte) {
+    const oliv = "#55612b";
+    [[0, M.b], [xs, 0], [0, M.d], [xG(), g]].forEach(q => punkt(q[0], q[1], oliv, false));
+    schild("S(" + de(xG()) + " | " + de(g) + ")", oliv, X(xG()), Y(g) + 26, "center");
+  }
+}
+function ziehen(e) {
+  const r = cv.getBoundingClientRect(), h = cv.clientHeight;
+  setzen(Math.round((h - RAND.B - (e.clientY - r.top)) / (h - RAND.B - RAND.T) * PMAX * 10) / 10);
+}
+cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); ziehen(e); });
+cv.addEventListener("pointermove", e => { if (e.buttons) ziehen(e); });
+window.addEventListener("resize", zeichnen);
+window.__markt = { waehleMarkt, setzeArt, setzen, zeigeKennwerte: () => { kennwerte = true; zeichnen(); anzeigen(); } };
+waehleMarkt(0);
+</script>
+</body>
+</html>
