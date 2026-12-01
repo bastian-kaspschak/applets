@@ -6,8 +6,8 @@
 <title>Wo liegt der Hochpunkt?</title>
 <!--
   Applet "Wo liegt der Hochpunkt?", 12PE1 M, Stationen zur 2. Klausur
-  (04.12.2026), Station 5 und Station 3 d. Graph von f(t) = 60t · e^(-kt) mit
-  Tangente an der Stelle t. Die Ableitung f'(t) = (60 - 60k·t) · e^(-kt) wird in
+  (04.12.2026), Station 5 und Station 3 d. Graph von f(t) = 180t · e^(-kt) mit
+  Tangente an der Stelle t. Die Ableitung f'(t) = (180 - 180k·t) · e^(-kt) wird in
   ihre zwei Faktoren zerlegt angezeigt: Die Klammer wechselt das Vorzeichen, der
   Faktor e^(-kt) ist immer positiv. Regler: Stelle t und Zahl k.
   Eine Datei, kein Internet noetig, keine Bibliothek, keine Web-Fonts.
@@ -67,7 +67,7 @@
 </header>
 <main>
   <h1>Wo liegt der Hochpunkt?</h1>
-  <p class="lead">Der Graph gehört zu <span class="m"><i>f</i>(<i>t</i>) = 60<i>t</i> · <i>e</i><sup>−<i>k</i>·<i>t</i></sup></span>. Verschiebe die Stelle <span class="m"><i>t</i></span> und beobachte die Tangente und die beiden Faktoren der Ableitung.</p>
+  <p class="lead">Der Graph gehört zu <span class="m"><i>f</i>(<i>t</i>) = 180<i>t</i> · <i>e</i><sup>−<i>k</i>·<i>t</i></sup></span>. Verschiebe die Stelle <span class="m"><i>t</i></span> und beobachte die Tangente und die beiden Faktoren der Ableitung.</p>
   <div class="zwei">
     <div>
       <div class="term m" id="term"></div>
@@ -77,11 +77,11 @@
       <div class="box">
         <div class="r" style="--farbe: var(--rot)">
           <label class="n" for="rt">Stelle <span class="m"><i>t</i></span></label><span class="z" id="zt"></span>
-          <input type="range" id="rt" min="0" max="12" step="0.05" value="1">
+          <input type="range" id="rt" min="0" max="6" step="0.05" value="0.4">
         </div>
         <div class="r">
           <label class="n" for="rk">Zahl <span class="m"><i>k</i></span> in der Hochzahl</label><span class="z" id="zk"></span>
-          <input type="range" id="rk" min="0.2" max="1" step="0.05" value="0.4">
+          <input type="range" id="rk" min="0.5" max="2" step="0.05" value="1.25">
         </div>
       </div>
       <table>
@@ -96,20 +96,20 @@
   </div>
   <h2>Aufgaben</h2>
   <ol>
-    <li>Stelle <span class="m"><i>k</i> = 0,4</span> ein. Bestimme die Stelle, an der die Klammer null wird. Vergleiche mit deiner Rechnung aus Station 5 a.</li>
+    <li>Stelle <span class="m"><i>k</i> = 1,25</span> ein. Bestimme die Stelle, an der die Klammer null wird. Vergleiche mit deiner Rechnung aus Station 5 a.</li>
     <li>Verschiebe <span class="m"><i>t</i></span> über den ganzen Bereich. Gib an, welches Vorzeichen der Faktor <span class="m"><i>e</i><sup>−<i>k</i>·<i>t</i></sup></span> hat. Begründe damit, dass allein die Klammer über das Vorzeichen von <span class="m"><i>f</i>′(<i>t</i>)</span> entscheidet.</li>
     <li>Lies das Vorzeichen von <span class="m"><i>f</i>′(<i>t</i>)</span> links und rechts von der Stelle aus Aufgabe 1 ab. Entscheide, ob dort ein Hochpunkt oder ein Tiefpunkt liegt.</li>
-    <li>Stelle <span class="m"><i>t</i> = 6</span> ein. Lies <span class="m"><i>f</i>′(6)</span> ab und vergleiche mit Station 5 b.</li>
+    <li>Stelle <span class="m"><i>t</i> = 2</span> ein. Lies <span class="m"><i>f</i>′(2)</span> ab und vergleiche mit Station 5 b.</li>
     <li>Verändere <span class="m"><i>k</i></span>. Beschreibe, wie sich die Lage des Hochpunkts verändert, und prüfe deine Beschreibung an der Klammer.</li>
   </ol>
 </main>
 <footer>Kaspschak · applets · 12pe1-m · produkt-applet</footer>
 <script>
 "use strict";
-const TMAX = 12, A = 60;
+const TMAX = 6, A = 180;
 const $ = id => document.getElementById(id);
 const de = (v, d) => v.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
-const st = { t: 1, k: 0.4 };
+const st = { t: 0.4, k: 1.25 };
 const f = t => A * t * Math.exp(-st.k * t);
 const klammer = t => A - A * st.k * t;
 const fs = t => klammer(t) * Math.exp(-st.k * t);
@@ -118,10 +118,10 @@ const klasse = v => Math.abs(v) < 1e-9 ? "null" : v > 0 ? "plus" : "minus";
 
 function anzeigen() {
   st.t = +$("rt").value; st.k = +$("rk").value;
-  const ak = de(A * st.k, A * st.k % 1 ? 1 : 0);
+  const akw = Math.round(A * st.k * 100) / 100, ak = de(akw, Number.isInteger(akw) ? 0 : 2);
   $("zt").textContent = de(st.t, 2); $("zk").textContent = de(st.k, 2); $("tt").textContent = "t = " + de(st.t, 2);
-  $("term").innerHTML = `<i>f</i>′(<i>t</i>) = (60 − ${ak}<i>t</i>) · <i>e</i><sup>−${de(st.k, 2)}<i>t</i></sup>`;
-  $("kl").innerHTML = `(60 − ${ak}<i>t</i>)`;
+  $("term").innerHTML = `<i>f</i>′(<i>t</i>) = (180 − ${ak}<i>t</i>) · <i>e</i><sup>−${de(st.k, 2)}<i>t</i></sup>`;
+  $("kl").innerHTML = `(180 − ${ak}<i>t</i>)`;
   const kw = klammer(st.t), ew = Math.exp(-st.k * st.t), aw = fs(st.t);
   $("kw").textContent = de(kw, 2); $("kv").textContent = zeichen(kw); $("kv").className = klasse(kw);
   $("ew").textContent = de(ew, 4);
@@ -163,7 +163,7 @@ function zeichnen() {
   const m = fs(st.t), y0 = f(st.t), farbe = Math.abs(m) < 1e-9 ? "#444" : m > 0 ? "#71803C" : "#B01A15";
   ctx.save(); ctx.beginPath(); ctx.rect(X(0), Y(YM), X(TMAX) - X(0), Y(0) - Y(YM)); ctx.clip();
   ctx.strokeStyle = farbe; ctx.lineWidth = 1.8; ctx.beginPath();
-  ctx.moveTo(X(st.t - 2), Y(y0 - 2 * m)); ctx.lineTo(X(st.t + 2), Y(y0 + 2 * m)); ctx.stroke(); ctx.restore();
+  ctx.moveTo(X(st.t - 1), Y(y0 - m)); ctx.lineTo(X(st.t + 1), Y(y0 + m)); ctx.stroke(); ctx.restore();
   ctx.setLineDash([3, 3]); ctx.strokeStyle = "#888"; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(X(st.t), Y(0)); ctx.lineTo(X(st.t), Y(y0)); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle = farbe; ctx.beginPath(); ctx.arc(X(st.t), Y(y0), 6, 0, 2 * Math.PI); ctx.fill();
