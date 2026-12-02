@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hilfekarte: Kosten der Zutaten</title>
+<!--
+  Digitale Hilfekarte zu Aufgabe 1 des Arbeitsblatts "Kosten der Zutaten",
+  IFK1 M, 03.12.2026 (3. Stunde). Proportionaler Dreisatz mit der Tabelle:
+  oben Menge und Preis aus der Preisliste, unten unsere Menge für 240 Waffeln.
+  Oben wird die Zutat gewählt; jeder Tipp auf "Nächste Hilfe" zeigt einen
+  Schritt mehr. Gerechnet und geschrieben wird auf dem Blatt.
+
+  Stufen:  1  erste Zeile (Menge und Preis aus der Preisliste)
+           2  unsere Menge in der letzten Zeile
+           3  Zwischenschritt in der mittleren Zeile (Menge)
+           4  Rechnungen an den linken Pfeilen
+           5  dieselben Rechnungen an den rechten Pfeilen (proportional)
+           6  Preis in der mittleren Zeile
+           7  Auftrag: letzte Zeile selbst rechnen, Antwortsatz schreiben
+  Offen bleiben bewusst die Kosten in der letzten Zeile (das Ergebnis).
+
+  Eine Datei, kein Internet nötig: HTML, CSS und JavaScript zusammen, keine
+  Bibliothek, keine Web-Fonts. Für Screenshots: #zutat=<id>&hilfe=<0 bis 7>.
+-->
+<style>
+  :root {
+    --rot: #B01A15; --oliv: #71803C; --corten: #C87A3A; --stahl: #35638A;
+    --grau: #B5B5B5; --text: #222;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--text); background: #fff; line-height: 1.45; }
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex;
+           flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+  header .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  main { max-width: 720px; margin: 0 auto; padding: 14px 18px 30px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  .lage { margin: 14px 0 6px; padding: 10px 14px; border: 1px solid var(--corten);
+          background: #fbf3ec; border-radius: 3px; font-size: 16px; }
+  .auftrag { font-size: 17px; margin: 14px 0 8px; }
+
+  .zutaten { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 6px; }
+  .zutaten button { min-width: 0; padding: 8px 6px; background: #fff; color: var(--corten);
+                    border-color: var(--corten); font-weight: 600; }
+  .zutaten button[aria-pressed="true"] { background: var(--corten); color: #fff; }
+
+  .buehne { margin: 8px 0 6px; }
+  svg { display: block; width: 100%; height: auto; max-width: 640px; margin: 0 auto; }
+  svg text { font-family: inherit; fill: var(--text); }
+  .kopf { font-weight: 700; font-size: 19px; }
+  .wert { font-size: 21px; }
+  .strich { stroke: var(--text); stroke-width: 1.5; }
+
+  .pfeil { color: var(--text); transition: color .5s ease; }
+  .pfeil path.bogen { fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; }
+  .pfeil .spitze { fill: currentColor; }
+  .pfeil .laeufer { fill: currentColor; opacity: 0; }
+  .pfeil.farbig { color: var(--oliv); }
+  .pfeil.farbig .laeufer { opacity: .9; }
+  .pfeil.zeichnen path.bogen { animation: zeichnen .9s ease forwards; }
+  .pfeil.zeichnen .spitze { animation: einblenden .25s ease .75s both; }
+  @keyframes zeichnen { from { stroke-dashoffset: var(--laenge); } to { stroke-dashoffset: 0; } }
+  @keyframes einblenden { from { opacity: 0; } to { opacity: 1; } }
+
+  .hilfe-inhalt { opacity: 0; }
+  .hilfe-inhalt.sichtbar { opacity: 1; animation: aufploppen .55s cubic-bezier(.2,1.5,.4,1) both;
+                           transform-box: fill-box; transform-origin: center; }
+  .luecke.weg { opacity: 0; transition: opacity .3s ease; }
+  @keyframes aufploppen { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+  .gruen { fill: var(--oliv) !important; font-weight: 700; }
+  .fett { font-weight: 700; }
+
+  .tipp { min-height: 4.6em; margin: 6px 0 12px; padding: 10px 14px; border-left: 4px solid var(--stahl);
+          background: #eef2f6; font-size: 17px; border-radius: 0 3px 3px 0; }
+  .leiste { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button { font: inherit; font-size: 17px; min-height: 46px; padding: 8px 18px; border-radius: 4px;
+           border: 1.5px solid var(--stahl); background: var(--stahl); color: #fff; cursor: pointer; }
+  button.zweit { background: #fff; color: var(--stahl); }
+  button:disabled { opacity: .4; cursor: default; }
+  .zaehler { margin-left: auto; color: #555; font-size: 15px; }
+  .punkte { display: inline-flex; gap: 5px; margin-left: 8px; vertical-align: middle; }
+  .punkte i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--stahl); display: inline-block; }
+  .punkte i.an { background: var(--stahl); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pfeil.zeichnen path.bogen, .pfeil.zeichnen .spitze, .hilfe-inhalt.sichtbar { animation: none; }
+    .pfeil .laeufer { display: none; }
+  }
+  @media (max-width: 480px) {
+    h1 { font-size: 19px; } .tipp, button, .auftrag { font-size: 16px; }
+    .zutaten button { font-size: 14px; padding: 8px 2px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="k">Fach</span>Mathematik (Kaspschak)</div>
+  <div><span class="k">Kurs</span>IFK1 M</div>
+  <div><span class="k">Reihe</span>Waffeln für einen guten Zweck</div>
+  <div><span class="k">Thema</span>Kosten der Zutaten</div>
+</header>
+<main>
+  <h1>Hilfekarte: Kosten der Zutaten</h1>
+
+  <div class="lage">Für 240 Waffeln brauchen wir: <b>4 kg</b> Mehl, <b>4 l</b> Milch, <b>2 kg</b> Zucker,
+    <b>2 kg</b> Margarine, <b>48</b> Eier und <b>16</b> Päckchen Vanillezucker.</div>
+
+  <p class="auftrag"><b>Aufgabe 1:</b> Berechne die Kosten für jede Zutat. Wähle zuerst die Zutat.</p>
+
+  <div class="zutaten" id="zutaten"></div>
+
+  <div class="buehne">
+    <svg viewBox="0 0 640 370" role="img" aria-label="Tabelle mit den Spalten Menge und Preis">
+      <text class="kopf" id="kopf-l" x="235" y="52" text-anchor="middle"></text>
+      <text class="kopf" x="405" y="52" text-anchor="middle">Preis</text>
+      <line class="strich" x1="150" y1="68" x2="490" y2="68" stroke-width="2.2"/>
+      <line class="strich" x1="320" y1="26" x2="320" y2="345"/>
+
+      <!-- Zeile 1 -->
+      <g id="l-a1" class="luecke"><line class="strich" x1="195" y1="126" x2="275" y2="126"/></g>
+      <text id="h-a1" class="wert hilfe-inhalt" x="235" y="122" text-anchor="middle"></text>
+      <g id="l-b1" class="luecke"><line class="strich" x1="358" y1="126" x2="418" y2="126"/><text class="wert" x="438" y="122" text-anchor="middle">€</text></g>
+      <text id="h-b1" class="wert hilfe-inhalt" x="405" y="122" text-anchor="middle"></text>
+      <!-- Zeile 2 -->
+      <g id="l-a2" class="luecke"><line class="strich" x1="195" y1="226" x2="275" y2="226"/></g>
+      <text id="h-a2" class="wert hilfe-inhalt" x="235" y="222" text-anchor="middle"></text>
+      <g id="l-b2" class="luecke"><line class="strich" x1="358" y1="226" x2="418" y2="226"/><text class="wert" x="438" y="222" text-anchor="middle">€</text></g>
+      <text id="h-b2" class="wert hilfe-inhalt" x="405" y="222" text-anchor="middle"></text>
+      <!-- Zeile 3: die Kosten rechts bleiben offen -->
+      <g id="l-a3" class="luecke"><line class="strich" x1="195" y1="326" x2="275" y2="326"/></g>
+      <text id="h-a3" class="wert hilfe-inhalt fett" x="235" y="322" text-anchor="middle"></text>
+      <line class="strich" x1="358" y1="326" x2="418" y2="326"/>
+      <text class="wert" x="438" y="322" text-anchor="middle">€</text>
+
+      <!-- Pfeile links -->
+      <g class="pfeil links" id="p-l1">
+        <path class="bogen" id="b-l1" d="M 172 116 Q 112 166 172 216"/>
+        <polygon class="spitze" points="0,0 -15,-6.5 -15,6.5" transform="translate(172,216) rotate(39.8)"/>
+        <circle class="laeufer" r="5"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 172 116 Q 112 166 172 216"/></circle>
+      </g>
+      <g class="pfeil links" id="p-l2">
+        <path class="bogen" id="b-l2" d="M 172 216 Q 112 266 172 316"/>
+        <polygon class="spitze" points="0,0 -15,-6.5 -15,6.5" transform="translate(172,316) rotate(39.8)"/>
+        <circle class="laeufer" r="5"><animateMotion dur="1.8s" begin="0.9s" repeatCount="indefinite" path="M 172 216 Q 112 266 172 316"/></circle>
+      </g>
+      <!-- Pfeile rechts -->
+      <g class="pfeil rechts" id="p-r1">
+        <path class="bogen" id="b-r1" d="M 478 116 Q 538 166 478 216"/>
+        <polygon class="spitze" points="0,0 -15,-6.5 -15,6.5" transform="translate(478,216) rotate(140.2)"/>
+        <circle class="laeufer" r="5"><animateMotion dur="1.8s" repeatCount="indefinite" path="M 478 116 Q 538 166 478 216"/></circle>
+      </g>
+      <g class="pfeil rechts" id="p-r2">
+        <path class="bogen" id="b-r2" d="M 478 216 Q 538 266 478 316"/>
+        <polygon class="spitze" points="0,0 -15,-6.5 -15,6.5" transform="translate(478,316) rotate(140.2)"/>
+        <circle class="laeufer" r="5"><animateMotion dur="1.8s" begin="0.9s" repeatCount="indefinite" path="M 478 216 Q 538 266 478 316"/></circle>
+      </g>
+
+      <!-- Rechnungen an den Pfeilen -->
+      <g id="l-l1" class="luecke"><line class="strich" x1="52" y1="174" x2="118" y2="174"/></g>
+      <text id="h-l1" class="wert hilfe-inhalt gruen" x="85" y="174" text-anchor="middle"></text>
+      <g id="l-l2" class="luecke"><line class="strich" x1="52" y1="274" x2="118" y2="274"/></g>
+      <text id="h-l2" class="wert hilfe-inhalt gruen" x="85" y="274" text-anchor="middle"></text>
+      <g id="l-r1" class="luecke"><line class="strich" x1="532" y1="174" x2="598" y2="174"/></g>
+      <text id="h-r1" class="wert hilfe-inhalt gruen" x="565" y="174" text-anchor="middle"></text>
+      <g id="l-r2" class="luecke"><line class="strich" x1="532" y1="274" x2="598" y2="274"/></g>
+      <text id="h-r2" class="wert hilfe-inhalt gruen" x="565" y="274" text-anchor="middle"></text>
+    </svg>
+  </div>
+
+  <div class="tipp" id="tipp" aria-live="polite"></div>
+
+  <div class="leiste">
+    <button id="weiter" type="button">Nächste Hilfe</button>
+    <button id="zurueck" type="button" class="zweit">Zurück</button>
+    <button id="neu" type="button" class="zweit">Von vorn</button>
+    <span class="zaehler"><span id="zahl"></span><span class="punkte" id="punkte" aria-hidden="true"></span></span>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var ANZAHL = 7;
+  // liste/preis: Zeile der Preisliste. ziel: unsere Menge. mitte: Zwischenschritt.
+  // Die Kosten für unsere Menge stehen bewusst nicht in dieser Datei.
+  var ZUTATEN = [
+    { id: "mehl", name: "Mehl", liste: "1000 g", preis: "0,80 €", brauchen: "4 kg Mehl", um: "Das sind 4000 g.",
+      ziel: "4000 g", mitte: "2000 g", op1: "· 2", w1: "mal 2", op2: "· 2", w2: "mal 2", mPreis: "1,60 €",
+      zwischen: "Wir rechnen in zwei Schritten. In die mittlere Zeile kommt <b>2000 g</b>.", satz: "Das Mehl kostet" },
+    { id: "milch", name: "Milch", liste: "1000 ml", preis: "1,00 €", brauchen: "4 l Milch", um: "Das sind 4000 ml.",
+      ziel: "4000 ml", mitte: "2000 ml", op1: "· 2", w1: "mal 2", op2: "· 2", w2: "mal 2", mPreis: "2,00 €",
+      zwischen: "Wir rechnen in zwei Schritten. In die mittlere Zeile kommt <b>2000 ml</b>.", satz: "Die Milch kostet" },
+    { id: "zucker", name: "Zucker", liste: "500 g", preis: "0,50 €", brauchen: "2 kg Zucker", um: "Das sind 2000 g.",
+      ziel: "2000 g", mitte: "1000 g", op1: "· 2", w1: "mal 2", op2: "· 2", w2: "mal 2", mPreis: "1,00 €",
+      zwischen: "Wir rechnen in zwei Schritten. In die mittlere Zeile kommt <b>1000 g</b>.", satz: "Der Zucker kostet" },
+    { id: "margarine", name: "Margarine", liste: "500 g", preis: "1,50 €", brauchen: "2 kg Margarine", um: "Das sind 2000 g.",
+      ziel: "2000 g", mitte: "1000 g", op1: "· 2", w1: "mal 2", op2: "· 2", w2: "mal 2", mPreis: "3,00 €",
+      zwischen: "Wir rechnen in zwei Schritten. In die mittlere Zeile kommt <b>1000 g</b>.", satz: "Die Margarine kostet" },
+    { id: "eier", name: "Eier", liste: "10 Eier", preis: "2,00 €", brauchen: "48 Eier", um: "",
+      ziel: "48 Eier", mitte: "1 Ei", op1: ": 10", w1: "geteilt durch 10", op2: "· 48", w2: "mal 48", mPreis: "0,20 €",
+      zwischen: "Wir rechnen zuerst auf <b>1 Ei</b>. Das kommt in die mittlere Zeile.", satz: "Die Eier kosten" },
+    { id: "vanillezucker", name: "Vanillezucker", kopf: "Päckchen", liste: "10 Päckchen", preis: "1,00 €",
+      brauchen: "16 Päckchen Vanillezucker", um: "",
+      ziel: "16 Päckchen", mitte: "1 Päckchen", op1: ": 10", w1: "geteilt durch 10", op2: "· 16", w2: "mal 16", mPreis: "0,10 €",
+      zwischen: "Wir rechnen zuerst auf <b>1 Päckchen</b>. Das kommt in die mittlere Zeile.", satz: "Der Vanillezucker kostet" }
+  ];
+  var hilfe = 0, z = ZUTATEN[0];
+  var $ = function (id) { return document.getElementById(id); };
+
+  function tipp(n) {
+    switch (n) {
+      case 0: return "Tippe auf <b>Nächste Hilfe</b>. Nimm nur so viele Hilfen, wie du brauchst. Schreibe auf dein Arbeitsblatt.";
+      case 1: return "Suche <b>" + z.name + "</b> in der Preisliste. Schreibe Menge und Preis in die erste Zeile: <b>" + z.liste + "</b> kosten <b>" + z.preis + "</b>.";
+      case 2: return "Wir brauchen <b>" + z.brauchen + "</b>. " + z.um + " Schreibe <b>" + z.ziel + "</b> in die letzte Zeile.";
+      case 3: return z.zwischen;
+      case 4: return "Von " + z.liste + " zu " + z.mitte + ": <b>" + z.w1 + "</b>. Von " + z.mitte + " zu " + z.ziel + ": <b>" + z.w2 + "</b>.";
+      case 5: return "Die Zuordnung ist <b>proportional</b>. Rechts rechnen wir <b>gleich</b> wie links.";
+      case 6: return z.preis + " " + z.w1 + " sind <b>" + z.mPreis + "</b>.";
+      default: return "Berechne jetzt die Kosten in der letzten Zeile <b>selbst</b>. Schreibe dann den Antwortsatz: „" + z.satz + " … €.“";
+    }
+  }
+
+  ["b-l1", "b-l2", "b-r1", "b-r2"].forEach(function (id) {
+    var b = $(id), l = Math.ceil(b.getTotalLength());
+    b.style.strokeDasharray = l;
+    b.parentNode.style.setProperty("--laenge", l);
+  });
+  function zeichne(ids) {
+    ids.forEach(function (id) {
+      var g = $(id);
+      g.classList.remove("zeichnen");
+      void g.getBoundingClientRect();
+      g.classList.add("zeichnen");
+    });
+  }
+  function zeige(name, an) {
+    $("h-" + name).classList.toggle("sichtbar", an);
+    $("l-" + name).classList.toggle("weg", an);
+  }
+
+  function fuelle() {                       // Texte der gewählten Zutat eintragen
+    $("kopf-l").textContent = z.kopf || z.name;
+    $("h-a1").textContent = z.liste;  $("h-b1").textContent = z.preis;
+    $("h-a2").textContent = z.mitte;  $("h-b2").textContent = z.mPreis;
+    $("h-a3").textContent = z.ziel;
+    $("h-l1").textContent = z.op1;    $("h-r1").textContent = z.op1;
+    $("h-l2").textContent = z.op2;    $("h-r2").textContent = z.op2;
+    var k = $("zutaten").children;
+    for (var i = 0; i < k.length; i++) k[i].setAttribute("aria-pressed", ZUTATEN[i] === z ? "true" : "false");
+  }
+
+  function stelleDar(vorher) {
+    zeige("a1", hilfe >= 1); zeige("b1", hilfe >= 1);
+    zeige("a3", hilfe >= 2);
+    zeige("a2", hilfe >= 3);
+    zeige("l1", hilfe >= 4); zeige("l2", hilfe >= 4);
+    zeige("r1", hilfe >= 5); zeige("r2", hilfe >= 5);
+    zeige("b2", hilfe >= 6);
+    ["p-l1", "p-l2"].forEach(function (id) { $(id).classList.toggle("farbig", hilfe >= 4); });
+    ["p-r1", "p-r2"].forEach(function (id) { $(id).classList.toggle("farbig", hilfe >= 5); });
+    if (vorher < 4 && hilfe >= 4) zeichne(["p-l1", "p-l2"]);
+    if (vorher < 5 && hilfe >= 5) zeichne(["p-r1", "p-r2"]);
+
+    $("tipp").innerHTML = (hilfe ? "<b>Hilfe " + hilfe + ":</b> " : "") + tipp(hilfe);
+    $("zahl").textContent = "Hilfe " + hilfe + " von " + ANZAHL;
+    var p = "";
+    for (var i = 1; i <= ANZAHL; i++) p += '<i class="' + (i <= hilfe ? "an" : "") + '"></i>';
+    $("punkte").innerHTML = p;
+    $("weiter").disabled = hilfe >= ANZAHL;
+    $("zurueck").disabled = hilfe <= 0;
+    $("neu").disabled = hilfe <= 0;
+  }
+  function setze(n) { var v = hilfe; hilfe = Math.max(0, Math.min(ANZAHL, n)); stelleDar(v); }
+  function waehle(neu) { z = neu; fuelle(); hilfe = -1; setze(0); }
+
+  ZUTATEN.forEach(function (zt) {
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = zt.name;
+    b.addEventListener("click", function () { waehle(zt); });
+    $("zutaten").appendChild(b);
+  });
+  $("weiter").addEventListener("click", function () { setze(hilfe + 1); });
+  $("zurueck").addEventListener("click", function () { setze(hilfe - 1); });
+  $("neu").addEventListener("click", function () { setze(0); });
+
+  var mz = /zutat=([a-z]+)/.exec(location.hash), mh = /hilfe=(\d+)/.exec(location.hash);
+  if (mz) ZUTATEN.forEach(function (zt) { if (zt.id === mz[1]) z = zt; });
+  zeichne(["p-l1", "p-l2", "p-r1", "p-r2"]);
+  fuelle(); hilfe = -1; setze(mh ? parseInt(mh[1], 10) : 0);
+})();
+</script>
+</body>
+</html>
