@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vektor-Lab: ablesen, zeichnen, rechnen</title>
+<!--
+  Vektor-Lab zur Klausurvorbereitung Vektorrechnung, 11NF PHT.
+  Sechs Bereiche, jeweils im Gitter (2D) oder in einer drehbaren Ansicht (3D):
+  Komponenten ablesen, Vektor zeichnen, Summe, Differenz, Vielfaches, Betrag.
+  Jeder Pfeil lässt sich ziehen; die Aufgabe gilt dann für den eigenen Pfeil.
+  "Prüfen" nennt bei einem typischen Fehler einen Hinweis, "Lösung zeigen" führt die
+  Zeichnung vor (zweiten Pfeil anhängen, Pfeil von Spitze zu Spitze).
+
+  Eine Datei, kein Internet nötig. Der erste Skriptblock (id "kern") ist DOM-frei.
+  URL-Parameter für Bildschirmfotos: ?dim=2|3&tab=lesen|zeichnen|plus|minus|mal|betrag
+  &seed=<zahl>&zeig=1&e=<index Maßstab>&blick=schraeg|oben|vorn
+-->
+<style>
+  :root {
+    --rot: #B01A15; --stahl: #35638A; --oliv: #71803C; --corten: #C87A3A;
+    --grau: #B5B5B5; --text: #222; --hell: #f5f5f2; --achse: #26261E;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--text); background: #fff; line-height: 1.45; }
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex;
+           flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+  header .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  main { max-width: 1160px; margin: 0 auto; padding: 14px 18px 30px; }
+  h1 { font-size: 22px; margin: 6px 0 12px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  .f { font-family: "Cambria", "Georgia", "Times New Roman", serif; font-style: italic; font-size: 1.08em; }
+  .v { position: relative; display: inline-block; font-family: "Cambria", "Georgia", "Times New Roman", serif;
+       font-style: italic; font-size: 1.12em; padding: 0 1px; }
+  .v::after { content: "→"; position: absolute; left: 0; right: 0; top: -0.52em; text-align: center;
+              font-style: normal; font-size: 0.72em; line-height: 1; }
+  .nw { white-space: nowrap; }
+
+  button { font: inherit; font-size: 15px; padding: 8px 14px; border: 1px solid var(--stahl);
+           background: #fff; color: var(--stahl); cursor: pointer; border-radius: 0; min-height: 44px; }
+  button:hover { background: #e8eef4; }
+  button.akt { background: var(--stahl); color: #fff; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .seg { display: flex; }
+  .seg button { flex: 1 1 0; margin-left: -1px; }
+  .seg button:first-child { margin-left: 0; }
+  .wahl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 10px; }
+  #dim { width: 150px; }
+  .mass { font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  select { font: inherit; font-size: 15px; min-height: 44px; padding: 6px 8px; border: 1px solid var(--grau); background: #fff; border-radius: 0; }
+  #tabs { display: grid; grid-template-columns: repeat(6, 1fr); margin-bottom: 14px; }
+  #tabs button { padding: 8px 4px; }
+
+  .zwei { display: grid; grid-template-columns: 3fr 2fr; grid-template-areas: "feld auftrag" "feld eingabe"; grid-template-rows: auto 1fr; gap: 0 18px; align-items: start; }
+  .zwei > * { min-width: 0; }
+  #a_feld { grid-area: feld; } #a_auftrag { grid-area: auftrag; } #a_eingabe { grid-area: eingabe; }
+  canvas { display: block; width: 100%; height: 540px; border: 1px solid var(--grau); background: #fbfcfd; touch-action: none; }
+  canvas.d2 { height: auto; aspect-ratio: 153 / 133; max-height: 74vh; }
+  .legende { font-size: 13px; color: #555; margin-top: 6px; }
+  .box { border: 1px solid var(--grau); padding: 10px 14px; background: #fff; margin-bottom: 12px; }
+  .box .lbl { font-size: 10px; letter-spacing: .12em; color: #777; text-transform: uppercase; }
+  #auftrag { font-size: 17px; font-weight: 600; margin: 6px 0 2px; }
+  #gegeben { font-size: 17px; margin: 8px 0 0; line-height: 1.9; }
+  #gegeben:empty { display: none; }
+  .rot { color: var(--rot); } .blau { color: var(--stahl); } .gruen { color: var(--oliv); }
+
+  .vek { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 18px; margin-top: 6px; }
+  .vek .kl { font-size: 44px; font-weight: 200; line-height: 1; color: #555; }
+  .vek .semi { font-size: 22px; }
+  .dreh { display: grid; grid-template-rows: auto 40px 44px 40px; width: 68px; flex: none; }
+  .dreh span { font-size: 12px; color: #777; text-align: center; font-style: italic; font-family: Cambria, Georgia, serif; }
+  .dreh button { padding: 0; font-size: 22px; line-height: 1; min-height: 0; }
+  .dreh input, #eb { font: inherit; font-size: 18px; text-align: center; border: 1px solid var(--grau); border-radius: 0;
+                width: 100%; min-width: 0; padding: 4px; font-variant-numeric: tabular-nums; background: #fff; color: var(--text); }
+  .dreh input { border-top: 0; border-bottom: 0; }
+  .dreh.falsch input { background: #fbe9e8; } .dreh.falsch button { border-color: var(--rot); color: var(--rot); }
+  .dreh.richtig input { background: #eef2e2; }
+  #eb { width: 110px; min-height: 44px; }
+  #eb.falsch { background: #fbe9e8; border-color: var(--rot); } #eb.richtig { background: #eef2e2; }
+  #kwahl { display: flex; align-items: center; gap: 8px; font-size: 17px; margin-top: 10px; }
+  #kwahl button { width: 48px; padding: 0; font-size: 22px; }
+  #kwert { min-width: 3em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .status { margin-top: 12px; font-size: 16px; font-weight: 600; min-height: 1.5em; }
+  .status.ok { color: var(--oliv); } .status.nein { color: var(--rot); } .status.info { color: var(--text); font-weight: 400; }
+  .klein { font-size: 13px; color: #555; }
+  #d3leiste button { flex: 1 1 auto; }
+  #blick { flex: 1 1 100%; }
+  #blick button { font-size: 14px; }
+  [hidden] { display: none !important; }
+  footer { font-size: 11px; color: #777; padding: 0 18px 12px; }
+
+  @media (max-width: 760px) {
+    .zwei { grid-template-columns: 1fr; grid-template-areas: "auftrag" "feld" "eingabe"; }
+    canvas { height: min(56vh, 420px); min-height: 280px; }
+    canvas.d2 { min-height: 0; }
+    #a_feld { margin-bottom: 12px; }
+    #tabs { grid-template-columns: repeat(3, 1fr); }
+    #tabs button { margin: -1px 0 0 -1px; }
+  }
+  @media (max-width: 480px) { main { padding: 8px 10px 24px; } header { padding: 6px 10px; gap: 2px 14px; font-size: 12px; }
+    h1 { font-size: 19px; margin: 4px 0 8px; } .box { padding: 8px 10px; } #auftrag, #gegeben { font-size: 16px; } }
+  @media (max-height: 520px) and (orientation: landscape) {
+    .zwei { grid-template-columns: 3fr 2fr; grid-template-areas: "feld auftrag" "feld eingabe"; }
+    canvas, canvas.d2 { height: 84vh; min-height: 240px; aspect-ratio: auto; max-height: none; }
+    #tabs { grid-template-columns: repeat(6, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="k">Fach</span>Physiktechnik</div>
+  <div><span class="k">Kurs</span>11NF PHT</div>
+  <div><span class="k">Reihe</span>Vektoren</div>
+  <div><span class="k">Thema</span>Ablesen, zeichnen, rechnen</div>
+</header>
+<main>
+  <h1>Vektor-Lab</h1>
+  <div class="wahl">
+    <div class="seg" id="dim"><button data-d="2">2D</button><button data-d="3">3D</button></div>
+    <label class="mass">1 Kästchen =
+      <select id="einh" aria-label="Maßstab">
+        <option value="0">1 (ohne Einheit)</option><option value="1">1 m</option><option value="2">10 mm</option>
+        <option value="3">2 m/s</option><option value="4">5 N</option>
+      </select></label>
+  </div>
+  <div class="seg" id="tabs">
+    <button data-t="lesen">Ablesen</button><button data-t="zeichnen">Zeichnen</button>
+    <button data-t="plus">Summe</button><button data-t="minus">Differenz</button>
+    <button data-t="mal">Vielfaches</button><button data-t="betrag">Betrag</button>
+  </div>
+
+  <div class="zwei">
+    <div class="box" id="a_auftrag">
+      <div class="lbl">Aufgabe</div>
+      <p id="auftrag"></p>
+      <p id="gegeben"></p>
+      <div id="kwahl"><span>Zahl ändern:</span><button id="kminus" aria-label="Zahl kleiner">−</button><span id="kwert"></span><button id="kplus" aria-label="Zahl größer">+</button></div>
+    </div>
+
+    <div id="a_feld">
+      <canvas id="feld" aria-label="Gitter mit Vektorpfeilen"></canvas>
+      <div class="btns" id="d3leiste">
+        <button id="tief">▼ Spitze tiefer</button><button id="hoch">▲ Spitze höher</button>
+        <div class="seg" id="blick"><button data-b="schraeg">schräg</button><button data-b="oben">von oben</button><button data-b="vorn">von vorn</button></div>
+      </div>
+      <div class="legende" id="legende"></div>
+    </div>
+
+    <div class="box" id="a_eingabe">
+      <div class="lbl" id="lbl_e">Deine Lösung</div>
+      <div class="vek" id="eingabe">
+        <span id="links" class="nw"></span><span class="kl">(</span>
+        <div class="dreh" id="d0"><span>x</span><button data-k="0" data-d="1" aria-label="x größer">+</button><input id="e0" type="text" inputmode="decimal" autocomplete="off" aria-label="x-Komponente"><button data-k="0" data-d="-1" aria-label="x kleiner">−</button></div>
+        <span class="semi">;</span>
+        <div class="dreh" id="d1"><span>y</span><button data-k="1" data-d="1" aria-label="y größer">+</button><input id="e1" type="text" inputmode="decimal" autocomplete="off" aria-label="y-Komponente"><button data-k="1" data-d="-1" aria-label="y kleiner">−</button></div>
+        <span class="semi" id="semi2">;</span>
+        <div class="dreh" id="d2"><span>z</span><button data-k="2" data-d="1" aria-label="z größer">+</button><input id="e2" type="text" inputmode="decimal" autocomplete="off" aria-label="z-Komponente"><button data-k="2" data-d="-1" aria-label="z kleiner">−</button></div>
+        <span class="kl">)</span><span class="einh"></span>
+      </div>
+      <div class="vek" id="ebetrag"><span class="nw">|<span class="v">a</span>| =</span>
+        <input id="eb" type="text" inputmode="decimal" autocomplete="off" aria-label="Betrag"><span class="einh"></span></div>
+      <div class="btns">
+        <button id="pruefen" class="akt">Prüfen</button>
+        <button id="loesung">Lösung zeigen</button>
+        <button id="neu">Neue Aufgabe</button>
+      </div>
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="klein" id="serie"></div>
+    </div>
+  </div>
+</main>
+<footer>Physiktechnik 11NF PHT · vektor-lab.html</footer>
+
+<script id="kern">
+// ---------------------------------------------------------------------------
+//  Kern: Rechnen, Aufgaben erzeugen, Lösungen prüfen. Kein Zugriff auf das Dokument.
+//  Alle Vektoren in Kästchen; die Oberfläche rechnet mit dem Maßstab um.
+// ---------------------------------------------------------------------------
+var Kern = (function () {
+  'use strict';
+  var XR = 7, YR = 6, R3 = 5;
+  var K_LISTE = [-3, -2, -1, -0.5, 0.5, 1.5, 2, 3];
+  // Pfeile, die in der Klausur vorkommen, werden nicht erzeugt.
+  var SPERRE = { '5,2': 1, '-4,1': 1, '2,-3': 1, '-2,3': 1, '6,1': 1, '2,4': 1, '-3,-2': 1 };
+
+  function plus(a, b) { return a.map(function (x, i) { return x + b[i]; }); }
+  function minus(a, b) { return a.map(function (x, i) { return x - b[i]; }); }
+  function mal(a, k) { return a.map(function (x) { return x * k; }); }
+  function betrag(a) { return Math.sqrt(a.reduce(function (s, x) { return s + x * x; }, 0)); }
+  function gleich(a, b, tol) {
+    tol = tol || 1e-6;
+    return a.length === b.length && a.every(function (x, i) { return Math.abs(x - b[i]) <= tol; });
+  }
+  function nullv(n) { var v = []; while (v.length < n) v.push(0); return v; }
+  function zahl(txt) {
+    var z = String(txt == null ? '' : txt).trim().replace(/\s/g, '').replace(/[−–]/g, '-').replace(',', '.');
+    if (z === '' || !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(z)) return NaN;
+    return parseFloat(z);
+  }
+  function rng(seed) {                        // mulberry32
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0; var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function ganz(r, lo, hi) { return lo + Math.floor(r() * (hi - lo + 1)); }
+
+  function vektor(r, n, max) {
+    for (;;) {
+      var v = [], nullen = 0, i;
+      for (i = 0; i < n; i++) { v.push(ganz(r, -max, max)); if (v[i] === 0) nullen++; }
+      if (nullen > n - 2) continue;
+      if (nullen && r() < 0.7) continue;
+      if (SPERRE[v.join(',')]) continue;
+      return v;
+    }
+  }
+  // Anfangspunkt so wählen, dass alle Punkte (relativ zum Anfang) im Gitter liegen
+  function platz(r, rel) {
+    var o = [], gr = [XR, YR], i;
+    for (i = 0; i < 2; i++) {
+      var lo = Math.ceil(-gr[i] - Math.min.apply(null, rel.map(function (p) { return p[i]; })));
+      var hi = Math.floor(gr[i] - Math.max.apply(null, rel.map(function (p) { return p[i]; })));
+      if (lo > hi) return null;
+      o.push(r ? ganz(r, lo, hi) : [lo, hi]);
+    }
+    return o;
+  }
+  // Punkte der Zeichnung relativ zum Anfang von a
+  function punkte(tab, a, b, k) {
+    var p = [nullv(a.length), a];
+    if (tab === 'plus') p.push(plus(a, b));
+    if (tab === 'minus') p.push(b);
+    if (tab === 'mal') p.push(mal(a, k));
+    return p;
+  }
+
+  function aufgabe(tab, dim, r) {
+    var a, b, k, ao, bo, res, t;
+    for (t = 0; t < 2000; t++) {
+      k = K_LISTE[ganz(r, 0, K_LISTE.length - 1)];
+      if (dim === 3) {
+        ao = [0, 0, 0]; bo = [0, 0, 0];
+        if (tab === 'zeichnen') { a = vektor(r, 3, 4); return { ziel: a, orts: false, a: gleich(a, [1, 1, 0]) ? [2, 1, 0] : [1, 1, 0], ao: ao }; }
+        if (tab === 'lesen' || tab === 'betrag') return { a: vektor(r, 3, 4), ao: ao };
+        if (tab === 'mal') { a = vektor(r, 3, 2); if (mal(a, k).some(function (x) { return Math.abs(x) > R3; })) continue; return { a: a, ao: ao, k: k }; }
+        a = vektor(r, 3, 3); b = vektor(r, 3, 3);
+        res = tab === 'plus' ? plus(a, b) : minus(a, b);
+        if (gleich(res, [0, 0, 0]) || gleich(a, b) || res.some(function (x) { return Math.abs(x) > R3; })) continue;
+        return { a: a, ao: ao, b: b, bo: bo };
+      }
+      if (tab === 'zeichnen') {
+        a = vektor(r, 2, 5);
+        return { ziel: a, orts: r() < 0.35, a: gleich(a, [2, 1]) ? [1, 2] : [2, 1], ao: [-6, -5] };
+      }
+      if (tab === 'lesen' || tab === 'betrag') {
+        if (tab === 'betrag' && r() < 0.4) { a = r() < 0.5 ? [3, 4] : [4, 3]; a = [a[0] * (r() < 0.5 ? -1 : 1), a[1] * (r() < 0.5 ? -1 : 1)]; }
+        else a = vektor(r, 2, 5);
+        ao = platz(r, [[0, 0], a]);
+        if (!ao || gleich(ao, [0, 0])) continue;
+        return { a: a, ao: ao };
+      }
+      if (tab === 'mal') {
+        a = vektor(r, 2, 3); ao = platz(r, punkte(tab, a, null, k));
+        if (!ao) continue;
+        return { a: a, ao: ao, k: k };
+      }
+      a = vektor(r, 2, 4); b = vektor(r, 2, 4);
+      res = tab === 'plus' ? plus(a, b) : minus(a, b);
+      if (gleich(res, [0, 0]) || gleich(a, b)) continue;
+      ao = platz(r, punkte(tab, a, b)); bo = platz(r, [[0, 0], b]);
+      if (!ao || !bo || gleich(bo, ao) || gleich(bo, plus(ao, a))) continue;
+      return { a: a, ao: ao, b: b, bo: bo };
+    }
+    return null;
+  }
+
+  function ergebnis(tab, c) {
+    if (tab === 'plus') return plus(c.a, c.b);
+    if (tab === 'minus') return minus(c.a, c.b);
+    if (tab === 'mal') return mal(c.a, c.k);
+    if (tab === 'betrag') return betrag(c.a);
+    if (tab === 'zeichnen') return c.ziel;
+    return c.a;
+  }
+
+  // e: eingegebener Vektor, Zahl (Betrag) oder {v, o} (gezeichneter Pfeil)
+  function pruefe(tab, c, e) {
+    var soll = ergebnis(tab, c), n = (tab === 'zeichnen' ? c.ziel : c.a).length;
+    var r = { ok: false, falsch: [], hinweis: '' };
+    var neg = n === 2 ? 'Nach links und nach unten ist negativ.' : 'Gegen die Achsenrichtung ist negativ.';
+    var zaehl = 'Zähle die Kästchen vom Anfang zur Spitze: zuerst in x-Richtung, dann in y-Richtung' + (n === 3 ? ', dann in z-Richtung.' : '.');
+    function absgleich(u, w) { return gleich(u.map(Math.abs), w.map(Math.abs)); }
+
+    if (tab === 'betrag') {
+      var tol = c.tol || 0.051, sq = c.a.reduce(function (s, x) { return s + x * x; }, 0);
+      var sb = c.a.reduce(function (s, x) { return s + Math.abs(x); }, 0), su = c.a.reduce(function (s, x) { return s + x; }, 0);
+      if (Math.abs(e - soll) <= tol) { r.ok = true; return r; }
+      r.falsch = [true];
+      if (e < 0) r.hinweis = 'Ein Betrag ist nie negativ.';
+      else if (Math.abs(e * (c.f || 1) - sq * (c.f || 1) * (c.f || 1)) <= tol) r.hinweis = 'Ziehe noch die Wurzel.';
+      else if (Math.abs(e - sb) <= tol || Math.abs(e - su) <= tol) r.hinweis = 'Die Komponenten darf man nicht einfach addieren. Quadriere jede Komponente, addiere die Quadrate und ziehe die Wurzel.';
+      else r.hinweis = 'Quadriere jede Komponente, addiere die Quadrate und ziehe die Wurzel. Runde erst am Ende.';
+      return r;
+    }
+    if (tab === 'zeichnen') {
+      if (gleich(e.v, soll)) {
+        if (c.orts && !gleich(e.o, nullv(n))) { r.hinweis = 'Länge und Richtung stimmen. Ein Ortsvektor beginnt aber im Ursprung.'; return r; }
+        r.ok = true; return r;
+      }
+      if (c.orts && gleich(plus(e.o, e.v), soll)) r.hinweis = 'Die Spitze liegt auf P. Ein Ortsvektor beginnt aber im Ursprung.';
+      else if (gleich(e.v, mal(soll, -1))) r.hinweis = 'Dein Pfeil zeigt in die Gegenrichtung.';
+      else if (n === 2 && gleich(e.v, [soll[1], soll[0]])) r.hinweis = 'x und y sind vertauscht: Die erste Komponente zählt waagerecht.';
+      else if (absgleich(e.v, soll)) r.hinweis = 'Prüfe die Vorzeichen. ' + neg;
+      else r.hinweis = zaehl;
+      return r;
+    }
+    r.falsch = soll.map(function (x, i) { return Math.abs(x - e[i]) > 1e-6; });
+    if (!r.falsch.some(Boolean)) { r.ok = true; return r; }
+    if (tab === 'lesen') {
+      if (gleich(e, mal(soll, -1))) r.hinweis = 'Die Richtung ist umgekehrt. Zähle vom Anfang zur Spitze.';
+      else if (n === 2 && gleich(e, [soll[1], soll[0]])) r.hinweis = 'x und y sind vertauscht: Die erste Komponente zählt waagerecht.';
+      else if (absgleich(e, soll)) r.hinweis = 'Prüfe die Vorzeichen. ' + neg;
+      else if (c.ao && !gleich(c.ao, nullv(n)) && gleich(e, plus(c.ao, soll))) r.hinweis = 'Das sind die Koordinaten der Spitze. Zähle die Kästchen vom Anfang bis zur Spitze.';
+      else r.hinweis = zaehl;
+    } else if (tab === 'plus') {
+      if (gleich(e, minus(c.a, c.b))) r.hinweis = 'Du hast subtrahiert. Hier wird addiert.';
+      else r.hinweis = 'Addiere komponentenweise: x zu x, y zu y' + (n === 3 ? ', z zu z.' : '.') + ' Achte auf die Vorzeichen.';
+    } else if (tab === 'minus') {
+      if (gleich(e, minus(c.b, c.a))) r.hinweis = 'Du hast b − a gerechnet. Bei der Differenz zählt die Reihenfolge.';
+      else if (gleich(e, plus(c.a, c.b))) r.hinweis = 'Du hast addiert. Hier wird subtrahiert.';
+      else if (c.b.some(function (x) { return x < 0; })) r.hinweis = 'Subtrahiere komponentenweise. Minus eine negative Zahl heißt plus: 3 − (−2) = 5.';
+      else r.hinweis = 'Subtrahiere komponentenweise: x minus x, y minus y' + (n === 3 ? ', z minus z.' : '.');
+    } else if (tab === 'mal') {
+      var eine = soll.filter(function (x, i) { return Math.abs(x - e[i]) <= 1e-6; }).length;
+      if (gleich(e, c.a.map(function (x) { return x + c.k; }))) r.hinweis = 'Die Zahl wird nicht addiert. Multipliziere jede Komponente mit der Zahl.';
+      else if (absgleich(e, soll)) r.hinweis = 'Prüfe die Vorzeichen: Eine negative Zahl dreht jedes Vorzeichen um.';
+      else if (eine > 0) r.hinweis = 'Multipliziere jede Komponente mit der Zahl, nicht nur eine.';
+      else r.hinweis = 'Multipliziere jede Komponente mit der Zahl.';
+    }
+    return r;
+  }
+
+  return { XR: XR, YR: YR, R3: R3, K_LISTE: K_LISTE, SPERRE: SPERRE, plus: plus, minus: minus, mal: mal, betrag: betrag,
+           gleich: gleich, nullv: nullv, zahl: zahl, rng: rng, vektor: vektor, platz: platz, punkte: punkte,
+           aufgabe: aufgabe, ergebnis: ergebnis, pruefe: pruefe };
+})();
+if (typeof module !== 'undefined') module.exports = Kern;
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var K = Kern;
+  var $ = function (id) { return document.getElementById(id); };
+  var alle = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var FARBE = { rot: '#B01A15', stahl: '#35638A', oliv: '#71803C', corten: '#C87A3A', achse: '#26261E' };
+  var EINH = [{ f: 1, u: '' }, { f: 1, u: 'm' }, { f: 10, u: 'mm' }, { f: 2, u: 'm/s' }, { f: 5, u: 'N' }];
+  var BLICK = { schraeg: [-30, 26], oben: [0, 90], vorn: [0, 0] };
+
+  var q = {};
+  location.search.replace(/^\?/, '').split('&').forEach(function (kv) { var p = kv.split('='); if (p[0]) q[p[0]] = decodeURIComponent(p[1] || ''); });
+  var rnd = q.seed ? K.rng(parseInt(q.seed, 10)) : Math.random;
+
+  var Z = { dim: 2, tab: 'lesen', e: 1, A: null, B: null, k: 2, ziel: null, orts: false,
+            zeig: false, anim: 1, phi: -30, theta: 26, aktiv: 'A', serie: 0, fertig: false };
+  var P = null, griffe = [];
+
+  function F() { return EINH[Z.e].f; }
+  function U() { return EINH[Z.e].u; }
+  function fmt(x) { return String(Math.round(x * 100) / 100).replace('-', '−').replace('.', ','); }
+  function kl(x) { return x < 0 ? '(' + fmt(x) + ')' : fmt(x); }
+  function mitU(txt) { return txt + (U() ? ' ' + U() : ''); }
+  function fmtv(v) { return mitU('(' + v.map(function (x) { return fmt(x * F()); }).join(' ; ') + ')'); }
+  function vec(n, kls) { return '<span class="v' + (kls ? ' ' + kls : '') + '">' + n + '</span>'; }
+  function ctx() { return { a: Z.A.v, ao: Z.A.o, b: Z.B && Z.B.v, k: Z.k, ziel: Z.ziel, orts: Z.orts, tol: 0.051 / F(), f: F() }; }
+  function komp() { return Z.tab !== 'zeichnen' && Z.tab !== 'betrag'; }
+
+  // ---------------------------------------------------------------- Texte
+  function text() {
+    var t = Z.tab, a = '', g = '', links = '';
+    var A = vec('a', 'rot'), B = vec('b', 'blau');
+    if (t === 'lesen') a = 'Gib die Komponenten des Pfeils ' + A + ' an.';
+    if (t === 'zeichnen') {
+      if (Z.orts) a = 'Zeichne den Ortsvektor des Punktes <span class="nw">P(' + mitU(fmt(Z.ziel[0] * F())) + ' | ' + mitU(fmt(Z.ziel[1] * F())) + ').</span>';
+      else a = 'Zeichne den Vektor ' + A + ' = <span class="nw">' + fmtv(Z.ziel) + '.</span>';
+    }
+    if (t === 'plus') { a = 'Berechne ' + A + ' + ' + B + '.'; links = A + ' + ' + B + ' ='; }
+    if (t === 'minus') { a = 'Berechne ' + A + ' − ' + B + '.'; links = A + ' − ' + B + ' ='; }
+    if (t === 'mal') { a = 'Berechne ' + fmt(Z.k) + ' · ' + A + '.'; links = fmt(Z.k) + ' · ' + A + ' ='; }
+    if (t === 'betrag') a = 'Berechne den Betrag von ' + A + '. Runde auf eine Nachkommastelle.';
+    if (t === 'lesen') links = A + ' =';
+    if (t !== 'lesen' && t !== 'zeichnen') {
+      g = '<span class="nw">' + A + ' = ' + fmtv(Z.A.v) + '</span>';
+      if (Z.B) g += ' &emsp; <span class="nw">' + B + ' = ' + fmtv(Z.B.v) + '</span>';
+    }
+    $('auftrag').innerHTML = a; $('gegeben').innerHTML = g; $('links').innerHTML = links;
+    $('kwahl').hidden = t !== 'mal'; $('kwert').textContent = fmt(Z.k);
+    $('eingabe').hidden = !komp(); $('ebetrag').hidden = t !== 'betrag';
+    $('lbl_e').textContent = t === 'zeichnen' ? 'Dein Pfeil' : 'Deine Lösung';
+    $('d2').hidden = $('semi2').hidden = Z.dim === 2;
+    alle('.einh').forEach(function (s) { s.textContent = U(); });
+    $('d3leiste').hidden = Z.dim === 2; $('feld').classList.toggle('d2', Z.dim === 2);
+    var zieh = Z.dim === 2 ? 'Ziehe an der Spitze, am Anfang oder am ganzen Pfeil'
+      : 'Ziehe den Ring am Boden (x und y) und die Spitze (z); ziehe daneben, um die Ansicht zu drehen';
+    $('legende').textContent = zieh + (t === 'zeichnen' ? '.' : ': Die Aufgabe gilt dann für deinen eigenen Pfeil.');
+    alle('#tabs button').forEach(function (b) { b.classList.toggle('akt', b.dataset.t === t); });
+    alle('#dim button').forEach(function (b) { b.classList.toggle('akt', +b.dataset.d === Z.dim); });
+    $('serie').textContent = Z.serie > 1 ? 'Richtig in Folge: ' + Z.serie : '';
+  }
+  function meldung(art, html) { var s = $('status'); s.className = 'status ' + art; s.innerHTML = html; }
+  function marken(falsch) {
+    [0, 1, 2].forEach(function (i) {
+      $('d' + i).classList.toggle('falsch', !!(falsch && falsch[i]));
+      $('d' + i).classList.toggle('richtig', !!(falsch && !falsch[i]));
+    });
+    $('eb').classList.toggle('falsch', !!(falsch && falsch[0])); $('eb').classList.toggle('richtig', !!(falsch && !falsch[0]));
+  }
+  function leeren() { [0, 1, 2].forEach(function (i) { $('e' + i).value = '0'; }); $('eb').value = ''; }
+
+  // Rechenweg als Text
+  function rechnung() {
+    var t = Z.tab, a = Z.A.v.map(function (x) { return x * F(); }), b = Z.B && Z.B.v.map(function (x) { return x * F(); });
+    var A = vec('a'), B = vec('b'), soll = K.ergebnis(t, ctx());
+    if (t === 'lesen') return A + ' = ' + fmtv(soll);
+    if (t === 'plus') return A + ' + ' + B + ' = (' + a.map(function (x, i) { return fmt(x) + ' + ' + kl(b[i]); }).join(' ; ') + ') = ' + fmtv(soll);
+    if (t === 'minus') return A + ' − ' + B + ' = (' + a.map(function (x, i) { return fmt(x) + ' − ' + kl(b[i]); }).join(' ; ') + ') = ' + fmtv(soll);
+    if (t === 'mal') return fmt(Z.k) + ' · ' + A + ' = (' + a.map(function (x) { return fmt(Z.k) + ' · ' + kl(x); }).join(' ; ') + ') = ' + fmtv(soll);
+    if (t === 'betrag') {
+      var genau = soll * F(), rund = Math.round(genau * 10) / 10;
+      return '|' + A + '| = √(' + a.map(function (x) { return kl(x) + '²'; }).join(' + ') + ') ' + U() + (Math.abs(genau - rund) < 1e-9 ? ' = ' : ' ≈ ') + mitU(fmt(rund));
+    }
+    return Z.orts ? 'Der grüne Pfeil ist der Ortsvektor von P.' : 'Der grüne Pfeil zeigt ' + vec('a') + ' = ' + fmtv(soll) + '.';
+  }
+
+  // ---------------------------------------------------------------- Ablauf
+  function neu() {
+    var c = K.aufgabe(Z.tab, Z.dim, rnd);
+    Z.A = { o: c.ao, v: c.a }; Z.B = c.b ? { o: c.bo, v: c.b } : null;
+    if (c.k) Z.k = c.k;
+    Z.ziel = c.ziel || null; Z.orts = !!c.orts; Z.aktiv = 'A';
+    zurueck(); leeren();
+  }
+  function zurueck() { Z.zeig = false; Z.anim = 1; Z.fertig = false; marken(null); meldung('info', ''); text(); zeichne(); }
+
+  // Anfang von a verschieben, bis die ganze Zeichnung ins Gitter passt
+  function einpassen() {
+    if (Z.dim !== 2) return;
+    var rel = K.punkte(Z.tab, Z.A.v, Z.B && Z.B.v, Z.k), b = K.platz(null, rel);
+    if (Z.tab === 'zeichnen' && !Z.orts) { rel = [[0, 0], Z.A.v, Z.ziel]; b = K.platz(null, rel); }
+    if (!b) return;
+    Z.A.o = Z.A.o.map(function (x, i) { return Math.max(b[i][0], Math.min(b[i][1], x)); });
+  }
+  function zeige() {
+    einpassen(); Z.zeig = true; Z.anim = 0;
+    if (q.zeig) { Z.anim = 1; zeichne(); return; }
+    var t0 = performance.now();
+    (function lauf(jetzt) {
+      if (!Z.zeig) return;
+      Z.anim = Math.min(1, (jetzt - t0) / 700); zeichne();
+      if (Z.anim < 1) requestAnimationFrame(lauf);
+    })(t0);
+  }
+  function pruefen() {
+    var t = Z.tab, e, r;
+    if (t === 'zeichnen') e = { v: Z.A.v, o: Z.A.o };
+    else if (t === 'betrag') {
+      e = K.zahl($('eb').value);
+      if (isNaN(e)) { meldung('nein', 'Trage zuerst deinen Wert ein.'); return; }
+      e /= F();
+    } else {
+      e = Z.A.v.map(function (x, i) { return K.zahl($('e' + i).value) / F(); });
+      if (e.some(isNaN)) { meldung('nein', 'Trage in jedes Feld eine Zahl ein.'); return; }
+    }
+    r = K.pruefe(t, ctx(), e);
+    marken(r.ok ? e.length ? e.map(function () { return false; }) : [false] : r.falsch.length ? r.falsch : null);
+    if (r.ok) {
+      if (!Z.fertig) Z.serie++;
+      Z.fertig = true;
+      meldung('ok', 'Richtig. <span style="font-weight:400">' + (t === 'zeichnen' ? '' : rechnung()) + '</span>');
+      zeige();
+    } else {
+      if (!Z.fertig) Z.serie = 0;
+      meldung('nein', r.hinweis);
+    }
+    $('serie').textContent = Z.serie > 1 ? 'Richtig in Folge: ' + Z.serie : '';
+  }
+  function loesung() {
+    if (!Z.fertig) Z.serie = 0;
+    Z.fertig = true; marken(null);
+    meldung('info', rechnung()); $('serie').textContent = '';
+    zeige();
+  }
+
+  // ---------------------------------------------------------------- Zeichnen
+  function ansicht(c) {
+    var dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    var g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var cx = w / 2, cy = h / 2, s;
+    if (Z.dim === 2) {
+      s = Math.min(w / (2 * K.XR + 1.3), h / (2 * K.YR + 1.3));
+      return { g: g, w: w, h: h, s: s,
+        xy: function (p) { return [cx + s * p[0], cy - s * p[1]]; },
+        inv: function (X, Y) { return [(X - cx) / s, (cy - Y) / s]; } };
+    }
+    var ph = Z.phi * Math.PI / 180, th = Z.theta * Math.PI / 180;
+    var cs = Math.cos(ph), sn = Math.sin(ph), ct = Math.cos(th), st = Math.sin(th), R = K.R3;
+    s = Math.min(w / (2 * R * 1.42 + 1.6), h / (2 * (R * ct + R * 1.42 * st) + 2.2));
+    return { g: g, w: w, h: h, s: s, ct: ct, st: st,
+      xy: function (p) {
+        var x = p[0] * cs - p[1] * sn, y = p[0] * sn + p[1] * cs;
+        return [cx + s * x, cy - s * ((p[2] || 0) * ct + y * st)];
+      },
+      boden: function (X, Y, z0) {
+        var x = (X - cx) / s, y = ((cy - Y) / s - z0 * ct) / st;
+        return [x * cs + y * sn, -x * sn + y * cs];
+      } };
+  }
+  function linie(g, a, b) { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+  function pfeil(g, a, b, farbe, breite, strich, alpha) {
+    var len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 2) return;
+    var w = Math.atan2(b[1] - a[1], b[0] - a[0]), k = Math.min(Math.max(10, breite * 3.6), len);
+    g.save(); g.globalAlpha = alpha || 1;
+    g.strokeStyle = farbe; g.fillStyle = farbe; g.lineWidth = breite; g.lineCap = 'butt';
+    if (strich) g.setLineDash([6, 5]);
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0] - Math.cos(w) * k * 0.8, b[1] - Math.sin(w) * k * 0.8); g.stroke();
+    g.setLineDash([]);
+    g.beginPath(); g.moveTo(b[0], b[1]);
+    g.lineTo(b[0] - k * Math.cos(w - 0.36), b[1] - k * Math.sin(w - 0.36));
+    g.lineTo(b[0] - k * Math.cos(w + 0.36), b[1] - k * Math.sin(w + 0.36));
+    g.closePath(); g.fill(); g.restore();
+  }
+  // Name eines Pfeils: teile = [[text, mitPfeil], ...]
+  function name(g, x, y, teile, farbe) {
+    var fo = 'italic bold 17px Cambria, Georgia, serif', fn = 'bold 15px Segoe UI, Arial, sans-serif', b = 0;
+    teile.forEach(function (t) { g.font = t[1] ? fo : fn; t[2] = g.measureText(t[0]).width; b += t[2]; });
+    x = Math.max(4, Math.min(P.w - b - 4, x - b / 2)); y = Math.max(20, Math.min(P.h - 10, y));
+    g.fillStyle = 'rgba(251,252,253,0.85)'; g.fillRect(x - 3, y - 19, b + 6, 30);
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    teile.forEach(function (t) {
+      g.fillStyle = farbe; g.font = t[1] ? fo : fn; g.fillText(t[0], x, y);
+      if (t[1]) pfeil(g, [x - 1, y - 12], [x + t[2] + 2, y - 12], farbe, 1.2);
+      x += t[2];
+    });
+  }
+  function zahlAn(g, txt, x, y, farbe, fett) {
+    g.font = (fett ? 'bold 13px' : '11px') + ' Segoe UI, Arial, sans-serif';
+    var b = g.measureText(txt).width;
+    if (fett) { g.fillStyle = 'rgba(251,252,253,0.9)'; g.fillRect(x - b / 2 - 3, y - 9, b + 6, 18); }
+    g.fillStyle = farbe; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y);
+  }
+  // Mitte eines Pfeils, seitlich versetzt
+  function seite(a, b, d) {
+    var len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(a[0] + b[0]) / 2 + (b[1] - a[1]) / len * d, (a[1] + b[1]) / 2 - (b[0] - a[0]) / len * d];
+  }
+  // Weg der Komponenten: erst x, dann y, dann z
+  function weg(o, v, farbe, werte) {
+    var g = P.g, p = o.slice(), i, j, n, q, m;
+    for (i = 0; i < v.length; i++) {
+      if (!v[i]) continue;
+      q = p.slice(); q[i] += v[i];
+      g.strokeStyle = farbe; g.lineWidth = 1.4; g.globalAlpha = 0.75; g.setLineDash([5, 4]);
+      linie(g, P.xy(p), P.xy(q)); g.setLineDash([]);
+      n = Math.abs(v[i]);
+      if (Z.dim === 3) for (j = 1; j <= n; j++) {
+        m = p.slice(); m[i] += j * Math.sign(v[i]); m = P.xy(m);
+        g.fillStyle = farbe; g.beginPath(); g.arc(m[0], m[1], 2.2, 0, 2 * Math.PI); g.fill();
+      }
+      g.globalAlpha = 1;
+      if (werte) { m = seite(P.xy(p), P.xy(q), i === 0 ? -13 : 20); zahlAn(g, (v[i] > 0 ? '+' : '') + fmt(v[i] * F()), m[0], m[1], farbe, true); }
+      p = q;
+    }
+  }
+  function griff(vek, teil, p, farbe) {
+    var g = P.g;
+    griffe.push({ vek: vek, teil: teil, x: p[0], y: p[1] });
+    g.save();
+    if (teil === 'spitze' || teil === 'hoehe') { g.fillStyle = farbe; g.globalAlpha = 0.16; g.beginPath(); g.arc(p[0], p[1], 15, 0, 2 * Math.PI); g.fill(); }
+    else if (teil === 'fuss') { g.fillStyle = '#fff'; g.strokeStyle = farbe; g.lineWidth = 2; g.beginPath(); g.arc(p[0], p[1], 5, 0, 2 * Math.PI); g.fill(); g.stroke(); }
+    else { g.strokeStyle = farbe; g.lineWidth = 2.5; g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath();
+           g.ellipse(p[0], p[1], 11, Math.max(4, 11 * P.st), 0, 0, 2 * Math.PI); g.fill(); g.stroke(); }
+    g.restore();
+  }
+  function ziehbar() { return Z.B ? ['A', 'B'] : ['A']; }
+
+  function gitter() {
+    var g = P.g, i, R, lab = function (n) { return fmt(n * F()); }, jede = P.s >= 26 && F() < 10 ? 1 : 2, p;
+    g.clearRect(0, 0, P.w, P.h);
+    if (Z.dim === 2) {
+      g.strokeStyle = '#dde2e8'; g.lineWidth = 1;
+      for (i = -K.XR; i <= K.XR; i++) linie(g, P.xy([i, -K.YR]), P.xy([i, K.YR]));
+      for (i = -K.YR; i <= K.YR; i++) linie(g, P.xy([-K.XR, i]), P.xy([K.XR, i]));
+      pfeil(g, P.xy([-K.XR, 0]), P.xy([K.XR + 0.55, 0]), FARBE.achse, 1.5);
+      pfeil(g, P.xy([0, -K.YR]), P.xy([0, K.YR + 0.55]), FARBE.achse, 1.5);
+      for (i = -K.XR; i <= K.XR; i++) if (i && i % jede === 0) { p = P.xy([i, 0]); zahlAn(g, lab(i), p[0], p[1] + 10, '#666'); }
+      for (i = -K.YR; i <= K.YR; i++) if (i && i % jede === 0) { p = P.xy([0, i]); zahlAn(g, lab(i), p[0] - 12, p[1], '#666'); }
+      p = P.xy([K.XR + 0.35, 0]); zahlAn(g, 'x' + (U() ? ' in ' + U() : ''), Math.min(P.w - 28, p[0]), p[1] - 12, FARBE.achse, true);
+      p = P.xy([0, K.YR + 0.35]); zahlAn(g, 'y' + (U() ? ' in ' + U() : ''), p[0] + 30, Math.max(10, p[1]), FARBE.achse, true);
+      return;
+    }
+    R = K.R3;
+    g.fillStyle = '#f1f3ee'; g.beginPath();
+    [[-R, -R, 0], [R, -R, 0], [R, R, 0], [-R, R, 0]].forEach(function (e, n) { var u = P.xy(e); if (n) g.lineTo(u[0], u[1]); else g.moveTo(u[0], u[1]); });
+    g.closePath(); g.fill();
+    g.strokeStyle = '#d3d8cc'; g.lineWidth = 1;
+    for (i = -R; i <= R; i++) { linie(g, P.xy([i, -R, 0]), P.xy([i, R, 0])); linie(g, P.xy([-R, i, 0]), P.xy([R, i, 0])); }
+    [[0, 'x'], [1, 'y'], [2, 'z']].forEach(function (a) {
+      var u = [0, 0, 0], w = [0, 0, 0], m, t;
+      u[a[0]] = -R; w[a[0]] = R + 0.7;
+      if (Math.hypot(P.xy(u)[0] - P.xy(w)[0], P.xy(u)[1] - P.xy(w)[1]) < 12) return;
+      pfeil(g, P.xy(u), P.xy(w), FARBE.achse, 1.5);
+      for (i = -R; i <= R; i++) {
+        if (!i) continue;
+        m = [0, 0, 0]; m[a[0]] = i; t = P.xy(m);
+        g.fillStyle = FARBE.achse; g.beginPath(); g.arc(t[0], t[1], 1.8, 0, 2 * Math.PI); g.fill();
+        if (i % 2 === 0) zahlAn(g, lab(i), t[0] + (a[0] === 2 ? -13 : 0), t[1] + (a[0] === 2 ? 0 : 11), '#555');
+      }
+      w[a[0]] = R + 1.15; t = P.xy(w);
+      zahlAn(g, a[1], Math.max(10, Math.min(P.w - 10, t[0])), Math.max(10, Math.min(P.h - 10, t[1])), FARBE.achse, true);
+    });
+  }
+
+  function zeichne() {
+    P = ansicht($('feld')); griffe = [];
+    var g = P.g, t = Z.tab, A = Z.A, B = Z.B, d3 = Z.dim === 3, an = Z.anim, zb = ziehbar();
+    var a0 = P.xy(A.o), a1 = P.xy(K.plus(A.o, A.v)), p, m, u, w, res, nul = K.nullv(Z.dim);
+    gitter();
+
+    if (t === 'zeichnen' && Z.orts) {
+      p = P.xy(Z.ziel); g.fillStyle = FARBE.achse; g.beginPath(); g.arc(p[0], p[1], 4.5, 0, 2 * Math.PI); g.fill();
+      zahlAn(g, 'P', p[0] + 13, p[1] - 12, FARBE.achse, true);
+    }
+    // Hilfslinien
+    if (d3) {
+      if (B && Z.aktiv === 'B') weg(B.o, B.v, FARBE.stahl, false);
+      else weg(A.o, A.v, FARBE.rot, Z.zeig && (t === 'lesen' || t === 'betrag'));
+    } else if (Z.zeig && (t === 'lesen' || t === 'betrag')) weg(A.o, A.v, FARBE.rot, true);
+
+    // Lösung
+    if (Z.zeig) {
+      if (t === 'zeichnen') {
+        u = Z.orts ? nul : A.o;
+        if (d3) weg(u, Z.ziel, FARBE.oliv, false);
+        pfeil(g, P.xy(u), P.xy(K.plus(u, Z.ziel)), FARBE.oliv, 6, false, 0.45 * an);
+      }
+      if (t === 'plus' || t === 'minus') {
+        var ziel = t === 'plus' ? K.plus(A.o, A.v) : A.o;
+        u = B.o.map(function (x, i) { return x + (ziel[i] - x) * an; });
+        pfeil(g, P.xy(u), P.xy(K.plus(u, B.v)), FARBE.stahl, 2.2, true);
+        if (an >= 1) {
+          res = K.ergebnis(t, ctx());
+          u = t === 'plus' ? A.o : K.plus(A.o, B.v); w = K.plus(u, res);
+          if (d3) weg(nul, res, FARBE.oliv, false);
+          if (d3 && t === 'minus') pfeil(g, P.xy(nul), P.xy(res), FARBE.oliv, 2.2, true);
+          pfeil(g, P.xy(u), P.xy(w), FARBE.oliv, 4.5);
+          m = seite(P.xy(u), P.xy(w), -20); p = [P.xy(w)[0] - P.xy(u)[0], P.xy(w)[1] - P.xy(u)[1]];
+          name(g, m[0] + p[0] * 0.22, m[1] + p[1] * 0.22, [['a', 1], [t === 'plus' ? ' + ' : ' − ', 0], ['b', 1]], FARBE.oliv);
+        }
+      }
+      if (t === 'mal') {
+        res = K.mal(A.v, Z.k * an); u = P.xy(A.o); w = P.xy(K.plus(A.o, res));
+        pfeil(g, u, w, FARBE.oliv, 9, false, 0.5);
+        if (an >= 1) { m = seite(u, w, -22); name(g, m[0] + (w[0] - u[0]) * 0.3, m[1] + (w[1] - u[1]) * 0.3, [[fmt(Z.k) + ' · ', 0], ['a', 1]], FARBE.oliv); }
+      }
+    }
+
+    // Pfeile
+    if (B) {
+      u = P.xy(B.o); w = P.xy(K.plus(B.o, B.v));
+      pfeil(g, u, w, FARBE.stahl, 3.4);
+      m = seite(u, w, 18); name(g, m[0], m[1], [['b', 1]], FARBE.stahl);
+    }
+    pfeil(g, a0, a1, FARBE.rot, 3.4);
+    m = seite(a0, a1, 18); name(g, m[0], m[1], [['a', 1]], FARBE.rot);
+
+    // Griffe
+    [['A', A, FARBE.rot], ['B', B, FARBE.stahl]].forEach(function (x) {
+      if (!x[1] || zb.indexOf(x[0]) < 0) return;
+      var o = x[1].o, sp = K.plus(o, x[1].v);
+      if (d3) {
+        if (P.st > 0.15) griff(x[0], 'boden', P.xy([sp[0], sp[1], 0]), x[2]);
+        if (P.ct > 0.15) griff(x[0], 'hoehe', P.xy(sp), x[2]);
+        if (sp[2]) { g.strokeStyle = x[2]; g.globalAlpha = 0.35; g.lineWidth = 1; linie(g, P.xy([sp[0], sp[1], 0]), P.xy(sp)); g.globalAlpha = 1; }
+      } else { griff(x[0], 'fuss', P.xy(o), x[2]); griff(x[0], 'spitze', P.xy(sp), x[2]); }
+    });
+  }
+
+  // ---------------------------------------------------------------- Ziehen
+  var zug = null;
+  function ort(ev) { var r = $('feld').getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
+  function abstand(p, a, b) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1;
+    var t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l));
+    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+  }
+  function treffer(p) {
+    var best = null, d, i, G;
+    for (i = 0; i < griffe.length; i++) {
+      G = griffe[i]; d = Math.hypot(p[0] - G.x, p[1] - G.y);
+      if (G.teil === 'fuss') d += 8;                  // die Spitze gewinnt, wenn beide nah sind
+      if (G.teil === 'hoehe') d += 6;                 // am Boden gewinnt der Ring
+      if (d < 30 && (!best || d < best.d)) best = { d: d, vek: G.vek, teil: G.teil };
+    }
+    if (best || Z.dim === 3) return best;
+    ziehbar().forEach(function (n) {
+      var V = Z[n], dd = abstand(p, P.xy(V.o), P.xy(K.plus(V.o, V.v)));
+      if (dd < 18 && (!best || dd < best.d)) best = { d: dd, vek: n, teil: 'koerper' };
+    });
+    return best;
+  }
+  function grenze(x, r) { return Math.max(-r, Math.min(r, x)); }
+  $('feld').addEventListener('pointerdown', function (ev) {
+    var p = ort(ev), T = treffer(p);
+    if (!T && Z.dim === 2) return;
+    try { this.setPointerCapture(ev.pointerId); } catch (x) { /* künstliches Ereignis */ }
+    ev.preventDefault();
+    if (!T) { zug = { teil: 'dreh', p: p, phi: Z.phi, theta: Z.theta }; return; }
+    var V = Z[T.vek];
+    zug = { teil: T.teil, vek: T.vek, p: p, o: V.o.slice(), v: V.v.slice(), g: Z.dim === 2 ? P.inv(p[0], p[1]) : null };
+    if (Z.aktiv !== T.vek) { Z.aktiv = T.vek; zeichne(); }
+  });
+  $('feld').addEventListener('pointermove', function (ev) {
+    if (!zug) { if (Z.dim === 2) this.style.cursor = treffer(ort(ev)) ? 'grab' : 'default'; else this.style.cursor = 'grab'; return; }
+    var p = ort(ev), V, o, v, g, sp, d;
+    if (zug.teil === 'dreh') {
+      Z.phi = zug.phi + (p[0] - zug.p[0]) * 0.5; Z.theta = Math.max(0, Math.min(90, zug.theta + (p[1] - zug.p[1]) * 0.35));
+      alle('#blick button').forEach(function (b) { b.classList.remove('akt'); });
+      zeichne(); return;
+    }
+    V = Z[zug.vek]; o = V.o.slice(); v = V.v.slice();
+    if (Z.dim === 2) {
+      g = P.inv(p[0], p[1]);
+      if (zug.teil === 'koerper') {
+        d = [Math.round(g[0] - zug.g[0]), Math.round(g[1] - zug.g[1])];
+        var b = K.platz(null, [[0, 0], v]);
+        o = [Math.max(b[0][0], Math.min(b[0][1], zug.o[0] + d[0])), Math.max(b[1][0], Math.min(b[1][1], zug.o[1] + d[1]))];
+      } else {
+        g = [grenze(Math.round(g[0]), K.XR), grenze(Math.round(g[1]), K.YR)];
+        if (zug.teil === 'spitze') v = K.minus(g, o);
+        else { sp = K.plus(zug.o, zug.v); o = g; v = K.minus(sp, g); }
+      }
+    } else if (zug.teil === 'boden') {
+      g = P.boden(p[0], p[1], 0);
+      v = [grenze(Math.round(g[0]), K.R3), grenze(Math.round(g[1]), K.R3), v[2]];
+    } else {
+      v[2] = grenze(zug.v[2] + Math.round((zug.p[1] - p[1]) / (P.s * P.ct)), K.R3);
+    }
+    if (K.gleich(v, K.nullv(Z.dim))) return;
+    if (K.gleich(v, V.v) && K.gleich(o, V.o)) return;
+    V.o = o; V.v = v; zurueck();
+  });
+  ['pointerup', 'pointercancel'].forEach(function (t) { $('feld').addEventListener(t, function () { zug = null; }); });
+
+  // ---------------------------------------------------------------- Bedienung
+  function hoehe(d) {
+    var V = Z[Z.aktiv] || Z.A, v = V.v.slice(); v[2] = grenze(v[2] + d, K.R3);
+    if (K.gleich(v, [0, 0, 0]) || K.gleich(v, V.v)) return;
+    V.v = v; zurueck();
+  }
+  $('hoch').addEventListener('click', function () { hoehe(1); });
+  $('tief').addEventListener('click', function () { hoehe(-1); });
+  function blick(n) {
+    Z.phi = BLICK[n][0]; Z.theta = BLICK[n][1];
+    alle('#blick button').forEach(function (b) { b.classList.toggle('akt', b.dataset.b === n); });
+    if (Z.A) zeichne();
+  }
+  alle('#blick button').forEach(function (b) { b.addEventListener('click', function () { blick(b.dataset.b); }); });
+  alle('#tabs button').forEach(function (b) { b.addEventListener('click', function () { Z.tab = b.dataset.t; neu(); }); });
+  alle('#dim button').forEach(function (b) { b.addEventListener('click', function () { Z.dim = +b.dataset.d; neu(); }); });
+  $('einh').addEventListener('change', function () { Z.e = +this.value; neu(); });
+  alle('.dreh button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var f = $('e' + b.dataset.k), x = K.zahl(f.value), s = F() * (Z.tab === 'mal' && Z.k % 1 ? 0.5 : 1);
+      if (isNaN(x)) x = 0;
+      f.value = fmt(Math.round((x + b.dataset.d * s) / s) * s).replace('−', '-');
+    });
+  });
+  alle('.dreh input, #eb').forEach(function (f) {
+    f.addEventListener('focus', function () { this.select(); });
+    f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') pruefen(); });
+  });
+  function kAendern(d) {
+    var i = K.K_LISTE.indexOf(Z.k) + d;
+    if (i < 0 || i >= K.K_LISTE.length) return;
+    Z.k = K.K_LISTE[i]; zurueck();
+  }
+  $('kminus').addEventListener('click', function () { kAendern(-1); });
+  $('kplus').addEventListener('click', function () { kAendern(1); });
+  $('pruefen').addEventListener('click', pruefen);
+  $('loesung').addEventListener('click', loesung);
+  $('neu').addEventListener('click', neu);
+  var timer;
+  window.addEventListener('resize', function () { clearTimeout(timer); timer = setTimeout(zeichne, 80); });
+
+  // ---------------------------------------------------------------- Start
+  if (q.dim === '3') Z.dim = 3;
+  if (q.tab && /^(lesen|zeichnen|plus|minus|mal|betrag)$/.test(q.tab)) Z.tab = q.tab;
+  if (q.e && EINH[+q.e]) Z.e = +q.e;
+  $('einh').value = Z.e;
+  P = ansicht($('feld'));
+  blick(BLICK[q.blick] ? q.blick : 'schraeg');
+  neu();
+  if (q.zeig) loesung();
+  window.__lab = { P: function () { return P; }, griffe: function () { return griffe; }, Z: Z, neu: neu, pruefen: pruefen, loesung: loesung, zeichne: zeichne };
+})();
+</script>
+</body>
+</html>

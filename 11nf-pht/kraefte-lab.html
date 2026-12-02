@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kräfte-Lab: resultierende Kraft und Beschleunigung</title>
+<!--
+  Kräfte-Lab zur Klausurvorbereitung Vektorrechnung, 11NF PHT.
+  An einem Körper werden bis zu vier Kräfte angelegt (Spitze ziehen oder Komponenten
+  einstellen), dazu die Masse. Zwei Aufgabenarten:
+  "Beschleunigung": 1. resultierende Kraft berechnen, 2. Beschleunigung berechnen,
+  3. Bewegung starten. Der grüne Pfeil und die Bewegung erscheinen erst nach der Rechnung.
+  "Gleichgewicht": eine Kraft anlegen, mit der die resultierende Kraft null ist.
+  2D: Blick von oben auf eine Eisfläche. 3D: frei schwebender Körper mit Gewichtskraft
+  (g = 9,81 m/s²); die Komponenten der Gewichtskraft nennt das Applet nicht.
+
+  Eine Datei, kein Internet nötig. Der erste Skriptblock (id "kern") ist DOM-frei.
+  URL-Parameter für Bildschirmfotos: ?dim=2|3&modus=a|gg&seed=<zahl>&stufe=1|2&t=<s>
+-->
+<style>
+  :root {
+    --rot: #B01A15; --stahl: #35638A; --oliv: #71803C; --corten: #C87A3A;
+    --grau: #B5B5B5; --text: #222; --hell: #f5f5f2; --achse: #26261E;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--text); background: #fff; line-height: 1.45; }
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex;
+           flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+  header .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  main { max-width: 1160px; margin: 0 auto; padding: 14px 18px 30px; }
+  h1 { font-size: 22px; margin: 6px 0 12px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  .v { position: relative; display: inline-block; font-family: "Cambria", "Georgia", "Times New Roman", serif;
+       font-style: italic; font-size: 1.12em; padding: 0 1px; }
+  .v::after { content: "→"; position: absolute; left: 0; right: 0; top: -0.52em; text-align: center;
+              font-style: normal; font-size: 0.72em; line-height: 1; }
+  .f { font-family: "Cambria", "Georgia", "Times New Roman", serif; font-style: italic; font-size: 1.12em; }
+  sub { font-size: 0.7em; font-style: normal; }
+  .nw { white-space: nowrap; }
+
+  button { font: inherit; font-size: 15px; padding: 8px 14px; border: 1px solid var(--stahl);
+           background: #fff; color: var(--stahl); cursor: pointer; border-radius: 0; min-height: 44px; }
+  button:hover { background: #e8eef4; }
+  button.akt { background: var(--stahl); color: #fff; }
+  button:disabled { border-color: var(--grau); color: #999; background: #f3f3f0; cursor: default; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .seg { display: flex; }
+  .seg button { flex: 1 1 0; margin-left: -1px; }
+  .seg button:first-child { margin-left: 0; }
+  .wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin-bottom: 14px; }
+  select { font: inherit; font-size: 15px; min-height: 44px; padding: 6px 8px; border: 1px solid var(--grau); background: #fff; border-radius: 0; }
+
+  .zwei { display: grid; grid-template-columns: 3fr 2fr; grid-template-areas: "feld auftrag" "feld loesung" "feld kraefte";
+          grid-template-rows: auto auto 1fr; gap: 0 18px; align-items: start; }
+  .zwei > * { min-width: 0; }
+  #a_feld { grid-area: feld; } #a_auftrag { grid-area: auftrag; } #a_loesung { grid-area: loesung; } #a_kraefte { grid-area: kraefte; }
+  canvas { display: block; width: 100%; height: 540px; border: 1px solid var(--grau); background: #fbfcfd; touch-action: none; }
+  canvas.d2 { height: auto; aspect-ratio: 153 / 133; max-height: 74vh; }
+  .legende { font-size: 13px; color: #555; margin-top: 6px; }
+  .box { border: 1px solid var(--grau); padding: 10px 14px; background: #fff; margin-bottom: 12px; }
+  .box .lbl { font-size: 10px; letter-spacing: .12em; color: #777; text-transform: uppercase; }
+  #auftrag { font-size: 17px; font-weight: 600; margin: 6px 0 2px; }
+  #stand { font-size: 16px; margin: 6px 0 0; line-height: 1.9; color: var(--oliv); }
+  #stand:empty { display: none; }
+  .schritte { display: flex; gap: 6px; margin-top: 8px; font-size: 13px; color: #777; }
+  .schritte span { flex: 1 1 0; border-top: 4px solid #dcdcd6; padding-top: 3px; }
+  .schritte span.da { border-color: var(--oliv); color: var(--oliv); }
+  .schritte span.jetzt { border-color: var(--stahl); color: var(--text); font-weight: 600; }
+
+  .vek { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 18px; margin-top: 6px; }
+  .vek .kl { font-size: 44px; font-weight: 200; line-height: 1; color: #555; }
+  .vek .semi { font-size: 22px; }
+  .dreh { display: grid; grid-template-rows: auto 40px 44px 40px; width: 70px; flex: none; }
+  .dreh.pm { grid-template-rows: auto 40px 44px 40px 34px; }
+  .dreh span { font-size: 12px; color: #777; text-align: center; font-style: italic; font-family: Cambria, Georgia, serif; }
+  .dreh button { padding: 0; font-size: 22px; line-height: 1; min-height: 0; }
+  .dreh button.vz { font-size: 16px; border-top: 0; color: #555; border-color: var(--grau); }
+  .dreh input { font: inherit; font-size: 17px; text-align: center; border: 1px solid var(--grau); border-top: 0; border-bottom: 0; border-radius: 0;
+                width: 100%; min-width: 0; padding: 4px 2px; font-variant-numeric: tabular-nums; background: #fff; color: var(--text); }
+  .dreh.falsch input { background: #fbe9e8; } .dreh.falsch button { border-color: var(--rot); color: var(--rot); }
+  .dreh.richtig input { background: #eef2e2; }
+  .status { margin-top: 12px; font-size: 16px; font-weight: 600; min-height: 1.5em; }
+  .status.ok { color: var(--oliv); } .status.nein { color: var(--rot); } .status.info { color: var(--text); font-weight: 400; }
+  .klein { font-size: 13px; color: #555; }
+
+  #liste { margin: 6px 0 0; }
+  .zeile { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1px solid transparent; border-bottom-color: #e4e4de;
+           color: var(--text); font-size: 16px; padding: 6px 8px; }
+  .zeile.akt { background: #eef2f6; color: var(--text); border-color: var(--stahl); }
+  .zeile .farbe { width: 24px; height: 6px; flex: none; }
+  .zeile .wert { font-variant-numeric: tabular-nums; }
+  .zeile .hin { margin-left: auto; font-size: 12px; color: #777; }
+  .masse { display: flex; align-items: center; gap: 8px; font-size: 17px; margin-top: 10px; flex-wrap: wrap; }
+  .masse button { width: 48px; padding: 0; font-size: 22px; }
+  #mwert { min-width: 4.2em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #bearbeiten { border-top: 1px solid #e4e4de; margin-top: 10px; padding-top: 8px; }
+  #d3leiste button { flex: 1 1 auto; }
+  #blick { flex: 1 1 100%; } #blick button { font-size: 14px; }
+  .lauf { font-size: 15px; font-variant-numeric: tabular-nums; margin-top: 8px; min-height: 1.4em; }
+  [hidden] { display: none !important; }
+  footer { font-size: 11px; color: #777; padding: 0 18px 12px; }
+
+  @media (max-width: 760px) {
+    .zwei { grid-template-columns: 1fr; grid-template-areas: "auftrag" "feld" "loesung" "kraefte"; grid-template-rows: none; }
+    canvas { height: min(56vh, 420px); min-height: 280px; }
+    canvas.d2 { min-height: 0; }
+    #a_feld { margin-bottom: 12px; }
+  }
+  @media (max-width: 480px) { main { padding: 8px 10px 24px; } header { padding: 6px 10px; gap: 2px 14px; font-size: 12px; }
+    h1 { font-size: 19px; margin: 4px 0 8px; } .box { padding: 8px 10px; } #auftrag { font-size: 16px; }
+    .wahl { grid-template-columns: 1fr; gap: 8px; } }
+  @media (max-height: 520px) and (orientation: landscape) {
+    .zwei { grid-template-columns: 3fr 2fr; grid-template-areas: "feld auftrag" "feld loesung" "feld kraefte"; grid-template-rows: auto auto 1fr; }
+    canvas, canvas.d2 { height: 84vh; min-height: 240px; aspect-ratio: auto; max-height: none; }
+    .wahl { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="k">Fach</span>Physiktechnik</div>
+  <div><span class="k">Kurs</span>11NF PHT</div>
+  <div><span class="k">Reihe</span>Kräfte</div>
+  <div><span class="k">Thema</span>Resultierende Kraft und Beschleunigung</div>
+</header>
+<main>
+  <h1>Kräfte-Lab</h1>
+  <div class="wahl">
+    <div class="seg" id="dim"><button data-d="2">2D: von oben</button><button data-d="3">3D: mit Gewichtskraft</button></div>
+    <div class="seg" id="modus"><button data-m="a">Beschleunigung</button><button data-m="gg">Gleichgewicht</button></div>
+  </div>
+
+  <div class="zwei">
+    <div class="box" id="a_auftrag">
+      <div class="lbl">Aufgabe</div>
+      <p id="auftrag"></p>
+      <div class="schritte" id="schritte"><span>1 Kraft</span><span>2 Beschleunigung</span><span>3 Bewegung</span></div>
+      <p id="stand"></p>
+    </div>
+
+    <div id="a_feld">
+      <canvas id="feld" aria-label="Körper mit Kraftpfeilen"></canvas>
+      <div class="btns" id="d3leiste">
+        <button id="tief">▼ Spitze tiefer</button><button id="hoch">▲ Spitze höher</button>
+        <div class="seg" id="blick"><button data-b="schraeg">schräg</button><button data-b="oben">von oben</button><button data-b="vorn">von vorn</button></div>
+      </div>
+      <div class="legende" id="legende"></div>
+    </div>
+
+    <div class="box" id="a_loesung">
+      <div class="lbl">Deine Lösung</div>
+      <div class="vek" id="eingabe">
+        <span id="links" class="nw"></span><span class="kl">(</span>
+        <div class="dreh pm" id="d0"><span>x</span><button data-k="0" data-d="1" aria-label="x größer">+</button><input id="e0" type="text" inputmode="decimal" autocomplete="off" aria-label="x-Komponente"><button data-k="0" data-d="-1" aria-label="x kleiner">−</button><button class="vz" data-k="0" aria-label="Vorzeichen von x wechseln">±</button></div>
+        <span class="semi">;</span>
+        <div class="dreh pm" id="d1"><span>y</span><button data-k="1" data-d="1" aria-label="y größer">+</button><input id="e1" type="text" inputmode="decimal" autocomplete="off" aria-label="y-Komponente"><button data-k="1" data-d="-1" aria-label="y kleiner">−</button><button class="vz" data-k="1" aria-label="Vorzeichen von y wechseln">±</button></div>
+        <span class="semi s2">;</span>
+        <div class="dreh pm" id="d2"><span>z</span><button data-k="2" data-d="1" aria-label="z größer">+</button><input id="e2" type="text" inputmode="decimal" autocomplete="off" aria-label="z-Komponente"><button data-k="2" data-d="-1" aria-label="z kleiner">−</button><button class="vz" data-k="2" aria-label="Vorzeichen von z wechseln">±</button></div>
+        <span class="kl">)</span><span id="einh"></span>
+      </div>
+      <div class="btns">
+        <button id="pruefen" class="akt">Prüfen</button>
+        <button id="loesung">Lösung zeigen</button>
+        <button id="start">Bewegung starten</button>
+        <button id="halt">Zurück zum Start</button>
+      </div>
+      <div class="lauf" id="lauf"></div>
+      <div class="status" id="status" aria-live="polite"></div>
+    </div>
+
+    <div class="box" id="a_kraefte">
+      <div class="lbl">Kräfte und Masse</div>
+      <div id="liste"></div>
+      <div class="btns">
+        <button id="plus">+ Kraft anlegen</button>
+        <button id="zufall">Zufallsaufgabe</button>
+      </div>
+      <div id="bearbeiten">
+        <div class="vek">
+          <span id="b_name" class="nw"></span><span class="kl">(</span>
+          <div class="dreh" id="c0"><span>x</span><button data-k="0" data-d="1" aria-label="x größer">+</button><input id="k0" type="text" inputmode="decimal" autocomplete="off" aria-label="Kraft x"><button data-k="0" data-d="-1" aria-label="x kleiner">−</button></div>
+          <span class="semi">;</span>
+          <div class="dreh" id="c1"><span>y</span><button data-k="1" data-d="1" aria-label="y größer">+</button><input id="k1" type="text" inputmode="decimal" autocomplete="off" aria-label="Kraft y"><button data-k="1" data-d="-1" aria-label="y kleiner">−</button></div>
+          <span class="semi s2">;</span>
+          <div class="dreh" id="c2"><span>z</span><button data-k="2" data-d="1" aria-label="z größer">+</button><input id="k2" type="text" inputmode="decimal" autocomplete="off" aria-label="Kraft z"><button data-k="2" data-d="-1" aria-label="z kleiner">−</button></div>
+          <span class="kl">)</span><span>N</span>
+        </div>
+        <div class="btns"><button id="weg">Diese Kraft löschen</button></div>
+      </div>
+      <div class="masse"><span>Masse <span class="f">m</span> =</span><button id="mminus" aria-label="Masse kleiner">−</button><span id="mwert"></span><button id="mplus" aria-label="Masse größer">+</button></div>
+      <div class="masse"><label for="sk">1 Kästchen =</label>
+        <select id="sk"><option>1</option><option>2</option><option>5</option><option>10</option><option>20</option><option>50</option></select><span>N</span></div>
+    </div>
+  </div>
+</main>
+<footer>Physiktechnik 11NF PHT · kraefte-lab.html</footer>
+
+<script id="kern">
+// ---------------------------------------------------------------------------
+//  Kern: Kräfte addieren, Aufgaben erzeugen, Lösungen prüfen. Kein Zugriff auf das Dokument.
+// ---------------------------------------------------------------------------
+var Kern = (function () {
+  'use strict';
+  var G = 9.81, TOL = 0.011, XR = 7, YR = 6, R3 = 5;
+  var MASSEN = [0.5, 1, 2, 4, 5, 8, 10, 20, 25, 50];      // 40 kg ist für die Klausur gesperrt
+  var STUFEN = [1, 2, 5, 10, 20, 50];
+
+  function plus(a, b) { return a.map(function (x, i) { return x + b[i]; }); }
+  function mal(a, k) { return a.map(function (x) { return x * k; }); }
+  function betrag(a) { return Math.sqrt(a.reduce(function (s, x) { return s + x * x; }, 0)); }
+  function rund(x) { return Math.round(x * 1e6) / 1e6; }
+  function nullv(n) { var v = []; while (v.length < n) v.push(0); return v; }
+  function nah(a, b, tol) { return a.every(function (x, i) { return Math.abs(x - b[i]) <= (tol || TOL); }); }
+  function zahl(txt) {
+    var z = String(txt == null ? '' : txt).trim().replace(/\s/g, '').replace(/[−–]/g, '-').replace(',', '.');
+    if (z === '' || !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(z)) return NaN;
+    return parseFloat(z);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0; var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function ganz(r, lo, hi) { return lo + Math.floor(r() * (hi - lo + 1)); }
+
+  function gewicht(m) { return [0, 0, rund(-m * G)]; }
+  // Summe der angelegten Kräfte, in 3D mit Gewichtskraft
+  function summe(kraefte, m, dim, g) {
+    var s = dim === 3 ? [0, 0, -m * (g == null ? G : g)] : [0, 0];
+    kraefte.forEach(function (F) { s = plus(s, F); });
+    return s.map(rund);
+  }
+  function beschl(res, m) { return res.map(function (x) { return rund(x / m); }); }
+
+  // kleinster Maßstab (N je Kästchen), bei dem alle Kräfte ins Bild passen
+  function massstab(kraefte, m, dim) {
+    var gr = dim === 3 ? R3 : YR, max = dim === 3 ? m * G : 0, i;
+    kraefte.forEach(function (F) { F.forEach(function (x) { max = Math.max(max, Math.abs(x)); }); });
+    for (i = 0; i < STUFEN.length; i++) if (max <= gr * STUFEN[i] + 1e-9) return STUFEN[i];
+    return STUFEN[STUFEN.length - 1];
+  }
+
+  function aufgabe(dim, modus, r) {
+    var t, m, sk, n, kr, i, res, F;
+    for (t = 0; t < 5000; t++) {
+      if (dim === 3) { m = [1, 2, 4, 5, 10][ganz(r, 0, 4)]; sk = massstab([], m, 3); }
+      else { m = MASSEN[ganz(r, 1, MASSEN.length - 1)]; sk = [2, 5, 10, 20][ganz(r, 0, 3)]; }
+      n = modus === 'gg' ? ganz(r, 1, 2) : ganz(r, 2, 3);
+      if (dim === 3) n = modus === 'gg' ? 1 : 2;
+      kr = [];
+      for (i = 0; i < n; i++) {
+        F = dim === 3 ? [ganz(r, -4, 4), ganz(r, -4, 4), i === 0 ? ganz(r, 1, 5) : ganz(r, -1, 2)] : [ganz(r, -5, 5), ganz(r, -4, 4)];
+        if (betrag(F) === 0) break;
+        kr.push(mal(F, sk));
+      }
+      if (kr.length < n) continue;
+      if (kr.length > 1 && nah(kr[0], kr[1])) continue;
+      res = summe(kr, m, dim);
+      if (betrag(res) < sk) continue;
+      if (res.some(function (x, k) { return Math.abs(x) > (dim === 3 ? R3 : k ? YR : XR) * sk; })) continue;
+      if (modus === 'a' && betrag(res) / m > 12) continue;          // bleibt lange genug im Bild
+      return { m: m, sk: sk, kraefte: kr };
+    }
+    return { m: 2, sk: 5, kraefte: dim === 3 ? [[10, 0, 30]] : [[20, 10], [-5, 15]] };
+  }
+
+  // c: {kraefte, m, dim}; e: eingegebene Komponenten
+  function pruefeKraft(c, e) {
+    var soll = summe(c.kraefte, c.m, c.dim), r = { ok: false, falsch: [], hinweis: '', soll: soll };
+    r.falsch = soll.map(function (x, i) { return Math.abs(x - e[i]) > TOL; });
+    if (!r.falsch.some(Boolean)) { r.ok = true; return r; }
+    if (c.dim === 3 && !r.falsch[0] && !r.falsch[1]) {
+      var ohne = summe(c.kraefte, 0, 3)[2];
+      if (Math.abs(e[2] - ohne) <= TOL) r.hinweis = 'Die Gewichtskraft fehlt. Sie zeigt nach unten: F_G = m · g.';
+      else if (Math.abs(e[2] - (ohne + c.m * G)) <= TOL) r.hinweis = 'Die Gewichtskraft zeigt nach unten: Ihre z-Komponente ist negativ.';
+      else if (Math.abs(e[2] - summe(c.kraefte, c.m, 3, 10)[2]) <= TOL) r.hinweis = 'Rechne mit g = 9,81 m/s², nicht mit 10 m/s².';
+      else r.hinweis = 'x und y stimmen. Prüfe die z-Komponente: Dort kommt die Gewichtskraft dazu (F_G = m · g, nach unten).';
+    } else if (nah(e, mal(soll, -1))) r.hinweis = 'Alle Vorzeichen sind umgekehrt. Addiere die Komponenten mit ihren Vorzeichen.';
+    else if (nah(e.map(Math.abs), soll.map(Math.abs))) r.hinweis = 'Prüfe die Vorzeichen.';
+    else r.hinweis = 'Addiere komponentenweise: alle x-Komponenten, dann alle y-Komponenten' + (c.dim === 3 ? ', dann alle z-Komponenten.' : '.') + ' Achte auf die Vorzeichen.';
+    return r;
+  }
+  function pruefeBeschl(c, e) {
+    var res = summe(c.kraefte, c.m, c.dim), soll = beschl(res, c.m), r = { ok: false, falsch: [], hinweis: '', soll: soll };
+    r.falsch = soll.map(function (x, i) { return Math.abs(x - e[i]) > TOL; });
+    if (!r.falsch.some(Boolean)) { r.ok = true; return r; }
+    if (c.m !== 1 && nah(e, res)) r.hinweis = 'Das ist die resultierende Kraft. Teile jede Komponente durch die Masse.';
+    else if (c.m !== 1 && nah(e, mal(res, c.m))) r.hinweis = 'Du hast mit der Masse multipliziert. Die Beschleunigung ist Kraft durch Masse.';
+    else if (c.m !== 1 && nah(e, res.map(function (x) { return x ? c.m / x : 0; }))) r.hinweis = 'Du hast Masse durch Kraft gerechnet. Die Beschleunigung ist Kraft durch Masse.';
+    else if (r.falsch.some(function (x) { return !x; })) r.hinweis = 'Teile jede Komponente durch die Masse. Runde auf zwei Nachkommastellen.';
+    else r.hinweis = 'Teile jede Komponente der resultierenden Kraft durch die Masse. Runde auf zwei Nachkommastellen.';
+    return r;
+  }
+  function pruefeGleichgewicht(c) {
+    var res = summe(c.kraefte, c.m, c.dim), r = { ok: betrag(res) <= TOL, hinweis: '', res: res }, frei, rest;
+    if (r.ok) return r;
+    r.hinweis = 'Die resultierende Kraft ist noch nicht null. Starte die Bewegung und beobachte, wohin der Körper beschleunigt.';
+    if (c.frei != null && c.kraefte[c.frei]) {
+      frei = c.kraefte[c.frei]; rest = plus(res, mal(frei, -1));
+      if (betrag(frei) > TOL && nah(frei, rest)) r.hinweis = 'Deine Kraft zeigt in dieselbe Richtung wie die Summe der anderen Kräfte. Sie muss genau entgegengesetzt sein.';
+      else if (c.dim === 3 && nah([frei[0], frei[1]], [-rest[0], -rest[1]]) && Math.abs(frei[2] + rest[2]) > TOL) r.hinweis = 'x und y stimmen. Prüfe die z-Komponente: Deine Kraft muss auch die Gewichtskraft ausgleichen (F_G = m · g mit g = 9,81 m/s²).';
+    }
+    return r;
+  }
+  // Ort (in m) nach der Zeit t, aus der Ruhe
+  function ort(a, t) { return a.map(function (x) { return 0.5 * x * t * t; }); }
+
+  return { G: G, TOL: TOL, XR: XR, YR: YR, R3: R3, MASSEN: MASSEN, STUFEN: STUFEN, plus: plus, mal: mal, betrag: betrag, nullv: nullv,
+           nah: nah, zahl: zahl, rng: rng, gewicht: gewicht, summe: summe, beschl: beschl, massstab: massstab, aufgabe: aufgabe,
+           pruefeKraft: pruefeKraft, pruefeBeschl: pruefeBeschl, pruefeGleichgewicht: pruefeGleichgewicht, ort: ort };
+})();
+if (typeof module !== 'undefined') module.exports = Kern;
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var K = Kern;
+  var $ = function (id) { return document.getElementById(id); };
+  var alle = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var FARBE = { rot: '#B01A15', stahl: '#35638A', oliv: '#71803C', corten: '#C87A3A', achse: '#26261E', fg: '#5a5a5a' };
+  var PALETTE = ['#B01A15', '#35638A', '#C87A3A', '#6B4E8A'];
+  var BLICK = { schraeg: [-30, 22], oben: [0, 90], vorn: [0, 0] };
+  var MAX = 4;
+
+  var q = {};
+  location.search.replace(/^\?/, '').split('&').forEach(function (kv) { var p = kv.split('='); if (p[0]) q[p[0]] = decodeURIComponent(p[1] || ''); });
+  var rnd = q.seed ? K.rng(parseInt(q.seed, 10)) : Math.random;
+
+  // kr: [{v: Kraft in N, fest: nicht änderbar, nr: Nummer}]
+  var Z = { dim: 2, modus: 'a', m: 2, sk: 5, kr: [], aktiv: 0, stufe: 0, phi: -30, theta: 22, t: 0, laeuft: false, ende: false, frei: null };
+  var P = null, griffe = [];
+
+  function fmt(x) { return String(Math.round(x * 100) / 100).replace('-', '−').replace('.', ','); }
+  function kl(x) { return x < 0 ? '(' + fmt(x) + ')' : fmt(x); }
+  function fmtv(v, u) { return '(' + v.map(fmt).join(' ; ') + ') ' + u; }
+  function vF(sub) { return '<span class="nw"><span class="v">F</span><sub>' + sub + '</sub></span>'; }
+  function c() { return { kraefte: Z.kr.map(function (k) { return k.v; }), m: Z.m, dim: Z.dim, frei: Z.frei }; }
+  function res() { return K.summe(c().kraefte, Z.m, Z.dim); }
+  function acc() { return K.beschl(res(), Z.m); }
+
+  // ---------------------------------------------------------------- Texte
+  function text() {
+    var a, st = '', gg = Z.modus === 'gg', s = Z.stufe;
+    if (gg) a = s >= 2 ? 'Starte die Bewegung und prüfe, ob der Körper in Ruhe bleibt.'
+                       : 'Lege eine Kraft so an, dass die resultierende Kraft null ist. Prüfe dann.';
+    else if (s === 0) a = 'Berechne die resultierende Kraft ' + vF('res') + (Z.dim === 3 ? '. Berechne dazu zuerst die Gewichtskraft (<span class="nw">g = 9,81 m/s²</span>).' : '.');
+    else if (s === 1) a = 'Berechne die Beschleunigung <span class="v">a</span> des Körpers. Runde auf zwei Nachkommastellen.';
+    else a = 'Starte die Bewegung. Beschreibe, wohin der Körper beschleunigt.';
+    $('auftrag').innerHTML = a;
+    if (!gg && s >= 1) st += vF('res') + ' = <span class="nw">' + fmtv(res(), 'N') + '</span>';
+    if (!gg && s >= 2) st += ' &emsp; <span class="v">a</span> = <span class="nw">' + fmtv(acc(), 'm/s²') + '</span>';
+    $('stand').innerHTML = st;
+    $('schritte').hidden = gg;
+    alle('#schritte span').forEach(function (e, i) { e.className = i < s ? 'da' : i === s ? 'jetzt' : ''; });
+    $('eingabe').hidden = gg || s >= 2;
+    $('links').innerHTML = s === 0 ? vF('res') + ' =' : '<span class="v">a</span> =';
+    $('einh').textContent = s === 0 ? 'N' : 'm/s²';
+    $('pruefen').hidden = s >= 2; $('loesung').hidden = s >= 2 || gg;
+    $('start').hidden = !gg && s < 2; $('halt').hidden = $('start').hidden;
+    $('start').classList.toggle('akt', s >= 2);
+    alle('.s2').forEach(function (e) { e.hidden = Z.dim === 2; });
+    $('d2').hidden = $('c2').hidden = Z.dim === 2;
+    $('d3leiste').hidden = Z.dim === 2; $('feld').classList.toggle('d2', Z.dim === 2);
+    $('legende').textContent = Z.dim === 2
+      ? 'Blick von oben auf eine glatte Eisfläche: Gewichtskraft und Kraft der Eisfläche heben sich auf. Ziehe an einer Pfeilspitze. In der Bewegung ist 1 Kästchen 1 m breit.'
+      : 'Der Körper schwebt frei, die Gitterebene ist kein Boden. Ziehe den Ring (x und y) und die Spitze (z); ziehe daneben, um die Ansicht zu drehen. In der Bewegung ist 1 Kästchen 1 m breit.';
+    alle('#dim button').forEach(function (b) { b.classList.toggle('akt', +b.dataset.d === Z.dim); });
+    alle('#modus button').forEach(function (b) { b.classList.toggle('akt', b.dataset.m === Z.modus); });
+    $('mwert').textContent = fmt(Z.m) + ' kg'; $('sk').value = Z.sk;
+    liste();
+  }
+  function liste() {
+    var h = '';
+    if (Z.dim === 3) h += '<div class="zeile"><span class="farbe" style="background:' + FARBE.fg + '"></span><span>Gewichtskraft ' + vF('G') + '</span><span class="hin">nach unten, m · g</span></div>';
+    Z.kr.forEach(function (k, i) {
+      h += '<button class="zeile' + (i === Z.aktiv ? ' akt' : '') + '" data-i="' + i + '"><span class="farbe" style="background:' + PALETTE[k.nr % 4] + '"></span>' +
+           '<span>' + vF(k.nr + 1) + ' = <span class="wert nw">' + fmtv(k.v, 'N') + '</span></span>' +
+           '<span class="hin">' + (k.fest ? 'vorgegeben' : i === Z.aktiv ? 'ausgewählt' : '') + '</span></button>';
+    });
+    if (!Z.kr.length) h += '<div class="klein" style="padding:6px 0">Noch keine Kraft angelegt.</div>';
+    $('liste').innerHTML = h;
+    alle('#liste button').forEach(function (b) { b.addEventListener('click', function () { Z.aktiv = +b.dataset.i; liste(); zeichne(); }); });
+    var k = Z.kr[Z.aktiv];
+    $('bearbeiten').hidden = !k || k.fest;
+    if (k && !k.fest) {
+      $('b_name').innerHTML = vF(k.nr + 1) + ' =';
+      k.v.forEach(function (x, i) { if (document.activeElement !== $('k' + i)) $('k' + i).value = fmt(x).replace('−', '-'); });
+    }
+    $('plus').disabled = Z.kr.length >= MAX;
+  }
+  function meldung(art, html) { var s = $('status'); s.className = 'status ' + art; s.innerHTML = html; }
+  function marken(falsch) {
+    [0, 1, 2].forEach(function (i) {
+      $('d' + i).classList.toggle('falsch', !!(falsch && falsch[i]));
+      $('d' + i).classList.toggle('richtig', !!(falsch && !falsch[i]));
+    });
+  }
+  function leeren() { [0, 1, 2].forEach(function (i) { $('e' + i).value = '0'; }); marken(null); }
+
+  // ---------------------------------------------------------------- Ablauf
+  // jede Änderung an Kräften oder Masse setzt die Rechnung zurück
+  function geaendert() { Z.stufe = 0; halt(); leeren(); meldung('info', ''); text(); zeichne(); }
+  function halt() { Z.laeuft = false; Z.t = 0; Z.ende = false; $('lauf').textContent = ''; }
+  function zufall() {
+    var a = K.aufgabe(Z.dim, Z.modus, rnd), gg = Z.modus === 'gg';
+    Z.m = a.m; Z.sk = a.sk;
+    Z.kr = a.kraefte.map(function (v, i) { return { v: v, fest: gg, nr: i }; });
+    Z.frei = null;
+    if (gg) { Z.kr.push({ v: K.nullv(Z.dim), fest: false, nr: Z.kr.length }); Z.frei = Z.kr.length - 1; }
+    Z.aktiv = gg ? Z.frei : 0;
+    geaendert();
+  }
+  function neueKraft() {
+    if (Z.kr.length >= MAX) return;
+    var nr = 0, start = [[3, 2, 2], [-2, 3, 1], [-3, -2, 2], [2, -3, 1]];
+    while (Z.kr.some(function (k) { return k.nr === nr; })) nr++;
+    Z.kr.push({ v: K.mal(start[nr % 4].slice(0, Z.dim), Z.sk), fest: false, nr: nr });
+    Z.aktiv = Z.kr.length - 1; if (Z.modus === 'gg') Z.frei = Z.aktiv;
+    geaendert();
+  }
+  function rechnungKraft() {
+    var teile = Z.kr.map(function (k) { return k.v; }), n = Z.dim, i, zeilen = [];
+    for (i = 0; i < n; i++) {
+      var t = teile.map(function (v, j) { return j ? kl(v[i]) : fmt(v[i]); });
+      if (i === 2) t.push('(−' + fmt(Z.m) + ' · 9,81)');
+      zeilen.push(t.join(' + '));
+    }
+    return vF('res') + ' = (' + zeilen.join(' ; ') + ') N = <span class="nw">' + fmtv(res(), 'N') + '</span>';
+  }
+  function rechnungBeschl() {
+    var r = res(), a = acc(), genau = r.every(function (x, i) { return Math.abs(x / Z.m - Math.round(a[i] * 100) / 100) < 1e-9; });
+    return '<span class="v">a</span> = ' + vF('res') + ' / m = (' + r.map(function (x) { return fmt(x) + ' / ' + fmt(Z.m); }).join(' ; ') + ') m/s² ' +
+           (genau ? '= ' : '≈ ') + '<span class="nw">' + fmtv(a, 'm/s²') + '</span>';
+  }
+  function pruefen() {
+    var r, e;
+    if (Z.modus === 'gg') {
+      if (!Z.kr.length) { meldung('nein', 'Lege zuerst eine Kraft an.'); return; }
+      r = K.pruefeGleichgewicht(c());
+      if (r.ok) { Z.stufe = 2; halt(); meldung('ok', 'Richtig: Die resultierende Kraft ist null.'); text(); zeichne(); }
+      else meldung('nein', r.hinweis);
+      return;
+    }
+    if (!Z.kr.length) { meldung('nein', 'Lege zuerst eine Kraft an.'); return; }
+    e = K.nullv(Z.dim).map(function (x, i) { return K.zahl($('e' + i).value); });
+    if (e.some(isNaN)) { meldung('nein', 'Trage in jedes Feld eine Zahl ein.'); return; }
+    r = Z.stufe === 0 ? K.pruefeKraft(c(), e) : K.pruefeBeschl(c(), e);
+    if (!r.ok) { marken(r.falsch); meldung('nein', r.hinweis); return; }
+    weiter('Richtig. ');
+  }
+  function weiter(vor) {
+    var txt = Z.stufe === 0 ? rechnungKraft() : rechnungBeschl();
+    Z.stufe++; leeren();
+    meldung(vor ? 'ok' : 'info', (vor || '') + '<span style="font-weight:400">' + txt + '</span>');
+    text(); zeichne();
+  }
+  function start() {
+    halt(); Z.laeuft = true;
+    var letzte = performance.now();
+    (function lauf(jetzt) {
+      if (!Z.laeuft) return;
+      Z.t += Math.min(0.05, (jetzt - letzte) / 1000); letzte = jetzt;
+      schrittEnde(); zeichne();
+      if (Z.laeuft) requestAnimationFrame(lauf);
+    })(letzte);
+  }
+  function schrittEnde() {
+    var a = acc(), p = K.ort(a, Z.t), b = K.betrag(a), gr = Z.dim === 3 ? [5.5, 5.5, 5.5] : [K.XR, K.YR];
+    var raus = p.some(function (x, i) { return Math.abs(x) > gr[i]; });
+    $('lauf').textContent = 't = ' + Z.t.toFixed(1).replace('.', ',') + ' s  ·  Tempo ' + (b * Z.t).toFixed(1).replace('.', ',') + ' m/s';
+    if (!raus && Z.t < (b < K.TOL ? 2 : 6)) return;
+    Z.laeuft = false; Z.ende = true;
+    if (b < K.TOL) meldung('ok', 'Der Körper bleibt in Ruhe: Die resultierende Kraft ist null.');
+    else if (Z.modus === 'gg') meldung('nein', 'Der Körper wird beschleunigt: Die resultierende Kraft ist nicht null.');
+    else meldung('info', 'Der Körper wird in Richtung der resultierenden Kraft immer schneller. Die Punkte zeigen seinen Ort alle 0,5 s.');
+  }
+
+  // ---------------------------------------------------------------- Zeichnen
+  function ansicht(cv) {
+    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var cx = w / 2, cy = h / 2, s;
+    if (Z.dim === 2) {
+      s = Math.min(w / (2 * K.XR + 1.3), h / (2 * K.YR + 1.3));
+      return { g: g, w: w, h: h, s: s,
+        xy: function (p) { return [cx + s * p[0], cy - s * p[1]]; },
+        inv: function (X, Y) { return [(X - cx) / s, (cy - Y) / s]; } };
+    }
+    var ph = Z.phi * Math.PI / 180, th = Z.theta * Math.PI / 180;
+    var cs = Math.cos(ph), sn = Math.sin(ph), ct = Math.cos(th), st = Math.sin(th), R = K.R3;
+    s = Math.min(w / (2 * R * 1.42 + 1.6), h / (2 * (R * ct + R * 1.42 * st) + 2.2));
+    return { g: g, w: w, h: h, s: s, ct: ct, st: st,
+      xy: function (p) {
+        var x = p[0] * cs - p[1] * sn, y = p[0] * sn + p[1] * cs;
+        return [cx + s * x, cy - s * ((p[2] || 0) * ct + y * st)];
+      },
+      boden: function (X, Y, z0) {
+        var x = (X - cx) / s, y = ((cy - Y) / s - z0 * ct) / st;
+        return [x * cs + y * sn, -x * sn + y * cs];
+      } };
+  }
+  function linie(g, a, b) { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+  function pfeil(g, a, b, farbe, breite, strich, alpha) {
+    var len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 2) return;
+    var w = Math.atan2(b[1] - a[1], b[0] - a[0]), k = Math.min(Math.max(10, breite * 3.6), len);
+    g.save(); g.globalAlpha = alpha || 1;
+    g.strokeStyle = farbe; g.fillStyle = farbe; g.lineWidth = breite; g.lineCap = 'butt';
+    if (strich) g.setLineDash([6, 5]);
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0] - Math.cos(w) * k * 0.8, b[1] - Math.sin(w) * k * 0.8); g.stroke();
+    g.setLineDash([]);
+    g.beginPath(); g.moveTo(b[0], b[1]);
+    g.lineTo(b[0] - k * Math.cos(w - 0.36), b[1] - k * Math.sin(w - 0.36));
+    g.lineTo(b[0] - k * Math.cos(w + 0.36), b[1] - k * Math.sin(w + 0.36));
+    g.closePath(); g.fill(); g.restore();
+  }
+  function name(g, x, y, sub, farbe) {
+    g.font = 'italic bold 17px Cambria, Georgia, serif';
+    var tw = g.measureText('F').width;
+    g.font = 'bold 12px Cambria, Georgia, serif';
+    var sw = g.measureText(sub).width;
+    x = Math.max(5, Math.min(P.w - tw - sw - 6, x - (tw + sw) / 2)); y = Math.max(20, Math.min(P.h - 12, y));
+    g.fillStyle = 'rgba(251,252,253,0.85)'; g.fillRect(x - 3, y - 18, tw + sw + 7, 30);
+    g.fillStyle = farbe; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.font = 'italic bold 17px Cambria, Georgia, serif'; g.fillText('F', x, y);
+    g.font = 'bold 12px Cambria, Georgia, serif'; g.fillText(sub, x + tw, y + 5);
+    pfeil(g, [x - 1, y - 12], [x + tw + 3, y - 12], farbe, 1.2);
+  }
+  function zahlAn(g, txt, x, y, farbe, fett) {
+    g.font = (fett ? 'bold 13px' : '11px') + ' Segoe UI, Arial, sans-serif';
+    var b = g.measureText(txt).width;
+    if (fett) { g.fillStyle = 'rgba(251,252,253,0.9)'; g.fillRect(x - b / 2 - 3, y - 9, b + 6, 18); }
+    g.fillStyle = farbe; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, x, y);
+  }
+  function weg(o, v, farbe) {                      // Weg der Komponenten in 3D: erst x, dann y, dann z
+    var g = P.g, p = o.slice(), i, e;
+    g.strokeStyle = farbe; g.lineWidth = 1.2; g.globalAlpha = 0.6; g.setLineDash([5, 4]);
+    for (i = 0; i < 3; i++) { if (!v[i]) continue; e = p.slice(); e[i] += v[i]; linie(g, P.xy(p), P.xy(e)); p = e; }
+    g.setLineDash([]); g.globalAlpha = 1;
+  }
+
+  function gitter() {
+    var g = P.g, i, R, p, lab = function (n) { return fmt(n * Z.sk); }, jede = P.s >= 26 && Z.sk < 10 ? 1 : 2;
+    g.clearRect(0, 0, P.w, P.h);
+    if (Z.dim === 2) {
+      g.strokeStyle = '#dde2e8'; g.lineWidth = 1;
+      for (i = -K.XR; i <= K.XR; i++) linie(g, P.xy([i, -K.YR]), P.xy([i, K.YR]));
+      for (i = -K.YR; i <= K.YR; i++) linie(g, P.xy([-K.XR, i]), P.xy([K.XR, i]));
+      pfeil(g, P.xy([-K.XR, 0]), P.xy([K.XR + 0.55, 0]), FARBE.achse, 1.5);
+      pfeil(g, P.xy([0, -K.YR]), P.xy([0, K.YR + 0.55]), FARBE.achse, 1.5);
+      for (i = -K.XR; i <= K.XR; i++) if (i && i % jede === 0) { p = P.xy([i, 0]); zahlAn(g, lab(i), p[0], p[1] + 10, '#666'); }
+      for (i = -K.YR; i <= K.YR; i++) if (i && i % jede === 0) { p = P.xy([0, i]); zahlAn(g, lab(i), p[0] - 13, p[1], '#666'); }
+      p = P.xy([K.XR + 0.35, 0]); zahlAn(g, 'x in N', Math.min(P.w - 24, p[0]), p[1] - 12, FARBE.achse, true);
+      p = P.xy([0, K.YR + 0.35]); zahlAn(g, 'y in N', p[0] + 28, Math.max(10, p[1]), FARBE.achse, true);
+      return;
+    }
+    R = K.R3;
+    g.fillStyle = '#f1f3ee'; g.beginPath();
+    [[-R, -R, 0], [R, -R, 0], [R, R, 0], [-R, R, 0]].forEach(function (e, n) { var u = P.xy(e); if (n) g.lineTo(u[0], u[1]); else g.moveTo(u[0], u[1]); });
+    g.closePath(); g.fill();
+    g.strokeStyle = '#d3d8cc'; g.lineWidth = 1;
+    for (i = -R; i <= R; i++) { linie(g, P.xy([i, -R, 0]), P.xy([i, R, 0])); linie(g, P.xy([-R, i, 0]), P.xy([R, i, 0])); }
+    [[0, 'x'], [1, 'y'], [2, 'z']].forEach(function (a) {
+      var u = [0, 0, 0], w = [0, 0, 0], m, t;
+      u[a[0]] = -R; w[a[0]] = R + 0.7;
+      if (Math.hypot(P.xy(u)[0] - P.xy(w)[0], P.xy(u)[1] - P.xy(w)[1]) < 12) return;
+      pfeil(g, P.xy(u), P.xy(w), FARBE.achse, 1.5);
+      for (i = -R; i <= R; i++) {
+        if (!i) continue;
+        m = [0, 0, 0]; m[a[0]] = i; t = P.xy(m);
+        g.fillStyle = FARBE.achse; g.beginPath(); g.arc(t[0], t[1], 1.8, 0, 2 * Math.PI); g.fill();
+        if (i % 2 === 0) zahlAn(g, lab(i), t[0] + (a[0] === 2 ? -15 : 0), t[1] + (a[0] === 2 ? 0 : 11), '#555');
+      }
+      w[a[0]] = R + 1.15; t = P.xy(w);
+      zahlAn(g, a[1] + ' in N', Math.max(24, Math.min(P.w - 24, t[0])), Math.max(10, Math.min(P.h - 10, t[1])), FARBE.achse, true);
+    });
+  }
+
+  function zeichne() {
+    P = ansicht($('feld')); griffe = [];
+    var g = P.g, d3 = Z.dim === 3, a = acc(), pos = K.ort(a, Z.t), i, sp, A, B, k, steht = !Z.laeuft && !Z.ende;
+    gitter();
+    A = P.xy(pos);
+    // Spur: Ort alle 0,5 s
+    for (i = 0; i * 0.5 <= Z.t + 1e-9 && Z.t > 0; i++) {
+      B = P.xy(K.ort(a, i * 0.5));
+      g.fillStyle = 'rgba(38,38,30,0.45)'; g.beginPath(); g.arc(B[0], B[1], 3.2, 0, 2 * Math.PI); g.fill();
+    }
+    function kraft(v, farbe, sub, breite, wegAn) {
+      var w = K.mal(v, 1 / Z.sk), e = K.plus(pos, w), E = P.xy(e), len;
+      if (K.betrag(v) < 1e-9) return;
+      if (d3 && wegAn) weg(pos, w, farbe);
+      pfeil(g, A, E, farbe, breite);
+      len = Math.hypot(E[0] - A[0], E[1] - A[1]) || 1;
+      name(g, E[0] + (E[0] - A[0]) / len * 16, E[1] + (E[1] - A[1]) / len * 18, sub, farbe);
+    }
+    if (d3) kraft(K.gewicht(Z.m), FARBE.fg, 'G', 3.2, false);
+    Z.kr.forEach(function (kk, n) { kraft(kk.v, PALETTE[kk.nr % 4], String(kk.nr + 1), n === Z.aktiv ? 4 : 3, n === Z.aktiv && steht); });
+    if (Z.modus === 'a' && Z.stufe >= 1) kraft(res(), FARBE.oliv, 'res', 5.5, steht);
+    // Körper
+    g.fillStyle = '#fff'; g.strokeStyle = FARBE.achse; g.lineWidth = 2.5;
+    g.beginPath(); g.arc(A[0], A[1], Math.max(9, P.s * 0.36), 0, 2 * Math.PI); g.fill(); g.stroke();
+    g.fillStyle = FARBE.achse; g.beginPath(); g.arc(A[0], A[1], 2.5, 0, 2 * Math.PI); g.fill();
+    // Griffe an der ausgewählten und den übrigen freien Kräften
+    if (steht) Z.kr.forEach(function (kk, n) {
+      if (kk.fest) return;
+      var farbe = PALETTE[kk.nr % 4];
+      sp = K.mal(kk.v, 1 / Z.sk);
+      function griff(teil, p) {
+        griffe.push({ i: n, teil: teil, x: p[0], y: p[1] });
+        g.save();
+        if (teil === 'boden') { g.strokeStyle = farbe; g.lineWidth = 2.5; g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath();
+          g.ellipse(p[0], p[1], 11, Math.max(4, 11 * P.st), 0, 0, 2 * Math.PI); g.fill(); g.stroke(); }
+        else { g.fillStyle = farbe; g.globalAlpha = n === Z.aktiv ? 0.22 : 0.12; g.beginPath(); g.arc(p[0], p[1], 15, 0, 2 * Math.PI); g.fill(); }
+        g.restore();
+      }
+      if (d3) {
+        if (P.st > 0.15) griff('boden', P.xy([sp[0], sp[1], 0]));
+        if (P.ct > 0.15) griff('hoehe', P.xy(sp));
+      } else griff('spitze', P.xy(sp));
+    });
+  }
+
+  // ---------------------------------------------------------------- Ziehen
+  var zug = null;
+  function ort(ev) { var r = $('feld').getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
+  function treffer(p) {
+    var best = null;
+    griffe.forEach(function (G) {
+      var d = Math.hypot(p[0] - G.x, p[1] - G.y);
+      if (G.teil === 'hoehe') d += 6;
+      if (G.i === Z.aktiv) d -= 5;                         // die ausgewählte Kraft gewinnt
+      if (d < 30 && (!best || d < best.d)) best = { d: d, i: G.i, teil: G.teil };
+    });
+    return best;
+  }
+  function grenze(x, r) { return Math.max(-r, Math.min(r, x)); }
+  $('feld').addEventListener('pointerdown', function (ev) {
+    var p = ort(ev), T = treffer(p);
+    if (!T && Z.dim === 2) return;
+    try { this.setPointerCapture(ev.pointerId); } catch (x) { /* künstliches Ereignis */ }
+    ev.preventDefault();
+    if (!T) { zug = { teil: 'dreh', p: p, phi: Z.phi, theta: Z.theta }; return; }
+    zug = { teil: T.teil, i: T.i, p: p, v: Z.kr[T.i].v.slice() };
+    if (Z.aktiv !== T.i) { Z.aktiv = T.i; liste(); zeichne(); }
+  });
+  $('feld').addEventListener('pointermove', function (ev) {
+    if (!zug) { this.style.cursor = Z.dim === 3 || treffer(ort(ev)) ? 'grab' : 'default'; return; }
+    var p = ort(ev), k, v, g;
+    if (zug.teil === 'dreh') {
+      Z.phi = zug.phi + (p[0] - zug.p[0]) * 0.5; Z.theta = Math.max(0, Math.min(90, zug.theta + (p[1] - zug.p[1]) * 0.35));
+      alle('#blick button').forEach(function (b) { b.classList.remove('akt'); });
+      zeichne(); return;
+    }
+    k = Z.kr[zug.i]; v = k.v.slice();
+    if (Z.dim === 2) { g = P.inv(p[0], p[1]); v = [grenze(Math.round(g[0]), K.XR) * Z.sk, grenze(Math.round(g[1]), K.YR) * Z.sk]; }
+    else if (zug.teil === 'boden') { g = P.boden(p[0], p[1], 0); v = [grenze(Math.round(g[0]), K.R3) * Z.sk, grenze(Math.round(g[1]), K.R3) * Z.sk, v[2]]; }
+    else v[2] = grenze(Math.round(zug.v[2] / Z.sk + (zug.p[1] - p[1]) / (P.s * P.ct)), K.R3) * Z.sk;
+    if (K.nah(v, k.v, 1e-9)) return;
+    k.v = v; geaendert();
+  });
+  ['pointerup', 'pointercancel'].forEach(function (t) { $('feld').addEventListener(t, function () { zug = null; }); });
+
+  // ---------------------------------------------------------------- Bedienung
+  function setze(i, x) {
+    var k = Z.kr[Z.aktiv]; if (!k || k.fest || isNaN(x)) { liste(); return; }
+    k.v[i] = Math.max(-999, Math.min(999, Math.round(x * 100) / 100));
+    var sk = K.massstab(c().kraefte, Z.m, Z.dim); if (sk > Z.sk) Z.sk = sk;
+    geaendert();
+  }
+  alle('#bearbeiten .dreh button').forEach(function (b) {
+    b.addEventListener('click', function () { var k = Z.kr[Z.aktiv]; if (k) setze(+b.dataset.k, Math.round((k.v[+b.dataset.k] + b.dataset.d * Z.sk) / Z.sk) * Z.sk); });
+  });
+  [0, 1, 2].forEach(function (i) { $('k' + i).addEventListener('change', function () { setze(i, K.zahl(this.value)); }); });
+  alle('#eingabe .dreh button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var f = $('e' + b.dataset.k), x = K.zahl(f.value);
+      if (isNaN(x)) x = 0;
+      x = b.classList.contains('vz') ? -x : Math.round((x + +b.dataset.d) * 100) / 100;
+      f.value = fmt(x).replace('−', '-');
+    });
+  });
+  alle('.dreh input').forEach(function (f) {
+    f.addEventListener('focus', function () { this.select(); });
+    f.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { this.blur(); if (/^e/.test(this.id)) pruefen(); } });
+  });
+  function hoehe(d) {
+    var k = Z.kr[Z.aktiv]; if (!k || k.fest) return;
+    setze(2, grenze(Math.round(k.v[2] / Z.sk) + d, K.R3) * Z.sk);
+  }
+  $('hoch').addEventListener('click', function () { hoehe(1); });
+  $('tief').addEventListener('click', function () { hoehe(-1); });
+  function blick(n) {
+    Z.phi = BLICK[n][0]; Z.theta = BLICK[n][1];
+    alle('#blick button').forEach(function (b) { b.classList.toggle('akt', b.dataset.b === n); });
+    zeichne();
+  }
+  alle('#blick button').forEach(function (b) { b.addEventListener('click', function () { blick(b.dataset.b); }); });
+  alle('#dim button').forEach(function (b) { b.addEventListener('click', function () { Z.dim = +b.dataset.d; zufall(); }); });
+  alle('#modus button').forEach(function (b) { b.addEventListener('click', function () { Z.modus = b.dataset.m; zufall(); }); });
+  function masse(d) {
+    var i = K.MASSEN.indexOf(Z.m) + d; if (i < 0 || i >= K.MASSEN.length) return;
+    Z.m = K.MASSEN[i];
+    var sk = K.massstab(c().kraefte, Z.m, Z.dim); if (sk > Z.sk) Z.sk = sk;
+    geaendert();
+  }
+  $('mminus').addEventListener('click', function () { masse(-1); });
+  $('mplus').addEventListener('click', function () { masse(1); });
+  $('sk').addEventListener('change', function () {
+    Z.sk = Math.max(+this.value, K.massstab(c().kraefte, Z.m, Z.dim));
+    halt(); text(); zeichne();
+  });
+  $('plus').addEventListener('click', neueKraft);
+  $('weg').addEventListener('click', function () {
+    if (!Z.kr[Z.aktiv] || Z.kr[Z.aktiv].fest) return;
+    Z.kr.splice(Z.aktiv, 1); Z.aktiv = Math.max(0, Z.kr.length - 1); Z.frei = Z.modus === 'gg' && Z.kr.length && !Z.kr[Z.aktiv].fest ? Z.aktiv : null;
+    geaendert();
+  });
+  $('zufall').addEventListener('click', zufall);
+  $('pruefen').addEventListener('click', pruefen);
+  $('loesung').addEventListener('click', function () { if (Z.kr.length) weiter(''); });
+  $('start').addEventListener('click', start);
+  $('halt').addEventListener('click', function () { halt(); meldung('info', ''); zeichne(); });
+  var timer;
+  window.addEventListener('resize', function () { clearTimeout(timer); timer = setTimeout(zeichne, 80); });
+
+  // ---------------------------------------------------------------- Start
+  if (q.dim === '3') Z.dim = 3;
+  if (q.modus === 'gg') Z.modus = 'gg';
+  alle('#blick button').forEach(function (b) { b.classList.toggle('akt', b.dataset.b === 'schraeg'); });
+  zufall();
+  if (q.stufe) { Z.stufe = Math.min(2, +q.stufe); text(); zeichne(); }
+  if (q.t) { Z.t = parseFloat(q.t); Z.ende = true; zeichne(); }
+  window.__lab = { P: function () { return P; }, griffe: function () { return griffe; }, Z: Z, zufall: zufall, pruefen: pruefen, start: start, zeichne: zeichne };
+})();
+</script>
+</body>
+</html>
