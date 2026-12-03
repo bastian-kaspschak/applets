@@ -13,9 +13,9 @@
     Waffeleisen (03.12.)  Anzahl der Waffeleisen -> Backzeit fuer 24 Waffeln
   Links auf dem Tisch stehen die Teigschuesseln: eine je Rezept (15 Waffeln). Sie werden der
   Reihe nach leer, so schnell wie gebacken wird.
-  Mit dem Zusatz #eisen in der Adresse erscheint die dritte Ansicht, und im Verkauf laesst
-  sich die Anzahl der Waffeleisen einstellen (Kontrolle am 03.12.). Ohne den Zusatz hat der
-  Verkauf ein Waffeleisen und keinen Steller.
+  Seit dem 03.12. ist alles fuer die Klasse offen: Das Applet beginnt im Verkauf mit einem
+  Waffeleisen, dort laesst sich die Anzahl der Waffeleisen einstellen (Kontrolle der
+  Vorhersage), und die dritte Ansicht ist sichtbar. Der Zusatz #eisen ist nicht mehr noetig.
   Zahlen wie auf den Arbeitsblaettern: 15 Waffeln = 900 g Teig, 6 EUR Zutaten;
   Preis 1 EUR; 3 Minuten je Waffel.
   Verkauf: Waffeln gibt es nur frisch. Zu Beginn der Pause liegt keine Waffel auf dem Tisch;
@@ -271,12 +271,12 @@ function kreuz(x, z) {
 
 /* ---------------------------------------------------------------- Zustand */
 const ANSICHTEN = ["backen", "verkaufen", "eisen"];
-const frei = /eisen/i.test(location.search + location.hash);
+const frei = true;   // seit dem 03.12. für die Klasse offen: Ansicht „Waffeleisen“ und der Steller im Verkauf (vorher nur mit #eisen)
 // Verkaufen ist für die Klasse vorerst gesperrt (Knopf grau). Offen mit #verkaufen oder #eisen am Ende der Adresse.
 const verkaufFrei = true;   // Verkaufen ist seit dem 27.11. wieder für alle offen (sperren: frei || /verkaufen/i.test(location.hash))
 let ansicht = "backen";
 let waffeln = 15;          // Backen
-let standEisen = 1;        // Verkaufen: Waffeleisen am Stand (einstellbar nur mit #eisen)
+let standEisen = 1;        // Verkaufen: Waffeleisen am Stand (einstellbar)
 let eisen = 1;             // Waffeleisen
 let laeuft = false, t = 0, startzeit = 0, fertig = false;
 let backBeginn = 0, backFest = null;   // Backen: Beginn des Stapelns, oder feste Zeit zum Prüfen
@@ -531,7 +531,7 @@ $("kontrolle").addEventListener("click", kontrolle);
 
 laden().then(() => {
   const q = new URLSearchParams(location.search), a = q.get("ansicht"), n = +q.get("n");
-  if (a) waehlen(a); else zurueck();
+  waehlen(a || "verkaufen");   // seit dem 03.12. beginnt das Applet im Verkauf (Pause mit 1 Waffeleisen)
   const stufe = STUFEN.includes(n) ? n : 1;
   if (n) {
     if (ansicht === "backen") waffeln = grenze(n, 15, 60);
