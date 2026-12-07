@@ -6,9 +6,10 @@
 <title>Das Schrägband: Hält die Leiste das Paket?</title>
 <!--
   Applet zum Prüfauftrag "Gebrochene Leisten am Schrägband" (Kräfte zerlegen), 11NF PHT.
-  Ein Schrägband mit Querleisten trägt ein Paket nach oben. Einstellbar sind der
+  Ein Schrägband mit Querleisten trägt Pakete nach oben; links und rechts schließen
+  flache Bänder an (ausgegraut), auf denen die Pakete ankommen und verschwinden. Einstellbar sind der
   Winkel α zwischen Gewichtskraft und Band (30° bis 90°) und die Masse des Pakets.
-  "Band starten" zeigt, ob die Leiste hält oder bricht.
+  "Band starten" zeigt, ob die Leisten halten oder brechen.
 
   Das Applet ist ein Prüfstand, es nennt keine Lösung: keine Zahlen zur Gewichtskraft
   und zu den Komponenten, nur zwei Balken für die Auslastung von Leiste und Band.
@@ -85,11 +86,11 @@
 </header>
 <main>
   <h1>Das Schrägband: Hält die Leiste das Paket?</h1>
-  <p class="lead">Stelle den Winkel <span class="f">α</span> zwischen Gewichtskraft und Band ein. Starte das Band und beobachte die Leiste.</p>
+  <p class="lead">Stelle den Winkel <span class="f">α</span> zwischen Gewichtskraft und Band ein. Starte das Band und beobachte die Leisten.</p>
 
   <div class="zwei">
     <div>
-      <canvas id="szene" aria-label="Schrägband mit Querleisten, Paket und Kraftpfeilen"></canvas>
+      <canvas id="szene" aria-label="Schrägband mit Querleisten zwischen zwei flachen Bändern, Pakete und Kraftpfeile"></canvas>
       <div class="btns">
         <button id="start" class="akt">Band starten</button>
         <button id="zurueck">Zurück zum Start</button>
@@ -149,20 +150,38 @@ if (typeof module !== 'undefined') module.exports = KERN;
   'use strict';
   var cv = document.getElementById('szene'), ctx = cv.getContext('2d');
   var elA = document.getElementById('a'), elM = document.getElementById('m');
-  var st = { a: 60, m: 5, komp: false, laeuft: false, t: 0, fertig: false };
+  var elStart = document.getElementById('start');
+  var st = { a: 60, m: 5, komp: false, laeuft: false, t: 0 };
   var FARBE = { rot: '#B01A15', stahl: '#35638A', oliv: '#71803C', achse: '#26261E' };
 
   function komma(x, n) { return x.toFixed(n).replace('.', ','); }
 
-  // ---- Bewegung: Ort des Pakets als Anteil der Bandlänge ---------------------
-  var S0 = 0.40, S1 = 0.80, T_BRUCH = 0.7, V = 0.16;   // V: Anteil der Bandlänge je Sekunde
-  function ort(t) {
-    var z = KERN.zustand(st.m, st.a);
-    if (z.leisteHaelt) return { s: Math.min(S1, S0 + V * t), gebrochen: false, ende: S0 + V * t >= S1 };
-    if (t <= T_BRUCH) return { s: S0 + V * t, gebrochen: false, ende: false };
-    var sB = S0 + V * T_BRUCH, tt = t - T_BRUCH;
-    var s = sB - 0.5 * 0.9 * tt * tt;                  // rutscht beschleunigt zurück
-    return { s: Math.max(0.09, s), gebrochen: true, ende: s <= 0.09, sBruch: sB, tt: tt };
+  // ---- Bewegung --------------------------------------------------------------
+  // Orte als Anteil der Länge des Schrägbands: 0 = Fuß, 1 = oberes Ende.
+  // Die Pakete folgen im Abstand P aufeinander; das Paket mit den Kraftpfeilen
+  // ist immer eines auf dem Schrägband (Bereich S_LO bis S_LO + P).
+  var S0 = 0.45, S_LO = 0.25, P = 0.4, T_BRUCH = 0.7, V = 0.16, PW = 62, PH = 42;
+  function lage(t) {
+    var z = KERN.zustand(st.m, st.a), roh = S0 + V * t;
+    if (z.leisteHaelt) return { gebrochen: false, s: S_LO + (((roh - S_LO) % P) + P) % P };
+    if (t <= T_BRUCH) return { gebrochen: false, s: roh };
+    var tt = t - T_BRUCH;
+    return { gebrochen: true, s: S0 + V * T_BRUCH, fall: 0.45 * tt * tt };
+  }
+  // Orte aller Pakete (Anteile), das mit den Pfeilen hat haupt = true
+  function pakete(o, L) {
+    var liste = [], k, s, aufSchraege, rang = 0, fertig = true;
+    for (k = -8; k <= 8; k++) {
+      s = o.s + k * P;
+      aufSchraege = s >= 0 && s <= 1 - 0.5 * PW / L;
+      if (o.gebrochen && aufSchraege) {
+        var halt = (6 + rang * (PW + 3)) / L; rang++;
+        if (s - o.fall > halt) fertig = false;
+        liste.push({ s: Math.max(halt, s - o.fall), haupt: k === 0, gefallen: true });
+      } else liste.push({ s: s, haupt: k === 0, gefallen: false });
+    }
+    liste.ende = o.gebrochen && fertig;
+    return liste;
   }
 
   // ---- Zeichnen --------------------------------------------------------------
@@ -187,6 +206,15 @@ if (typeof module !== 'undefined') module.exports = KERN;
       ctx.strokeText(sub, x + w + 1, y + 5); ctx.fillText(sub, x + w + 1, y + 5);
     }
   }
+  // ein Stück Band von (0,0) nach rechts, Länge l, im aktuellen Koordinatensystem
+  function bandstueck(l, grau) {
+    ctx.fillStyle = grau ? '#d3d6d9' : '#7d8a96'; ctx.fillRect(-4, 4, l + 8, 9);
+    ctx.fillStyle = grau ? '#b3b5b7' : '#35383b'; ctx.fillRect(0, -6, l, 12);
+  }
+  function rolle(x, grau) {
+    ctx.fillStyle = grau ? '#c3c5c7' : '#5b6066'; ctx.beginPath(); ctx.arc(x, 0, 9, 0, 7); ctx.fill();
+    ctx.fillStyle = grau ? '#b3b5b7' : '#35383b'; ctx.beginPath(); ctx.arc(x, 0, 3, 0, 7); ctx.fill();
+  }
 
   function zeichne() {
     var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
@@ -196,58 +224,73 @@ if (typeof module !== 'undefined') module.exports = KERN;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    var beta = (90 - st.a) * Math.PI / 180;            // Neigung des Bandes
-    var y0 = Math.round(H * 0.68);                      // Höhe des Bandfußes
-    var L = Math.min(W - 70, (y0 - 30) / Math.sin(Math.PI / 3));
+    var beta = (90 - st.a) * Math.PI / 180;            // Neigung des Schrägbands
+    var y0 = Math.round(H * 0.68);                      // Höhe des Fußes
+    var L = Math.min(W * 0.6, (y0 - 30) / Math.sin(Math.PI / 3));
     var x0 = Math.round((W - L) / 2);
     var ux = Math.cos(beta), uy = -Math.sin(beta);      // bandaufwärts (Bildschirm)
     var nx = -Math.sin(beta), ny = -Math.cos(beta);     // vom Band weg
+    var xT = x0 + ux * L, yT = y0 + uy * L;             // oberes Ende
     var boden = y0 + 20;
+
+    // Ort auf der Strecke: u < 0 flach links, 0..L Schrägband, u > L flach rechts
+    function punkt(u) {
+      if (u < 0) return { x: x0 + u, y: y0, w: 0, flach: true };
+      if (u > L) return { x: xT + (u - L), y: yT, w: 0, flach: true };
+      return { x: x0 + ux * u, y: y0 + uy * u, w: beta, flach: false };
+    }
 
     // Hallenboden
     ctx.fillStyle = '#d9d6cf'; ctx.fillRect(0, boden, W, H - boden);
     ctx.strokeStyle = '#a9a59b'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, boden); ctx.lineTo(W, boden); ctx.stroke();
 
-    // Stützen
-    ctx.strokeStyle = '#7d8a96'; ctx.lineWidth = 5; ctx.lineCap = 'butt';
-    [0.02, 0.98].forEach(function (p) {
-      var px = x0 + ux * L * p, py = y0 + uy * L * p + 8;
-      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, boden); ctx.stroke();
-    });
+    // Stützen: flache Bereiche ausgegraut
+    ctx.lineWidth = 5; ctx.lineCap = 'butt';
+    [[14, y0, true], [W - 14, yT, true], [x0 + ux * L * 0.02, y0 + uy * L * 0.02, false], [x0 + ux * L * 0.98, y0 + uy * L * 0.98, false]]
+      .forEach(function (s) {
+        ctx.strokeStyle = s[2] ? '#cdd1d4' : '#7d8a96';
+        ctx.beginPath(); ctx.moveTo(s[0], s[1] + 8); ctx.lineTo(s[0], boden); ctx.stroke();
+      });
 
-    var o = ort(st.t);
-    ctx.save(); ctx.translate(x0, y0); ctx.rotate(-beta);
-    // Rahmen und Gurt
-    ctx.fillStyle = '#7d8a96'; ctx.fillRect(-4, 4, L + 8, 9);
-    ctx.fillStyle = '#35383b'; ctx.fillRect(0, -6, L, 12);
-    ctx.fillStyle = '#5b6066';
-    ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.arc(L, 0, 9, 0, 7); ctx.fill();
-    ctx.fillStyle = '#35383b'; ctx.beginPath(); ctx.arc(0, 0, 3, 0, 7); ctx.arc(L, 0, 3, 0, 7); ctx.fill();
-    // Leisten: laufen mit dem Gurt; eine trägt das Paket
-    var abstand = L / 5, lauf = o.gebrochen ? (o.sBruch - S0) * L : (o.s - S0) * L;
-    if (o.gebrochen && st.laeuft) lauf += V * L * o.tt;                 // Gurt läuft weiter
-    var tragend = S0 * L + (o.gebrochen ? (o.sBruch - S0) * L : lauf);
-    ctx.fillStyle = '#17191b';
-    for (var i = -6; i < 8; i++) {
-      var lx = S0 * L + lauf + i * abstand;
-      if (lx < 6 || lx > L - 6) continue;
-      if (o.gebrochen && Math.abs(lx - (tragend + (st.laeuft ? V * L * o.tt : 0))) < 1) {
-        ctx.fillRect(lx - 7, -9, 3, 3);                                  // Stumpf der gebrochenen Leiste
-        continue;
-      }
-      ctx.fillRect(lx - 7, -19, 7, 13);
+    // Bänder
+    ctx.save(); ctx.translate(-10, y0); bandstueck(x0 + 10, true); ctx.restore();
+    ctx.save(); ctx.translate(xT, yT); bandstueck(W - xT + 10, true); ctx.restore();
+    ctx.save(); ctx.translate(x0, y0); ctx.rotate(-beta); bandstueck(L, false); ctx.restore();
+    ctx.save(); ctx.translate(x0, y0); rolle(0, false); ctx.restore();
+    ctx.save(); ctx.translate(xT, yT); rolle(0, false); ctx.restore();
+
+    var o = lage(st.t), liste = pakete(o, L), i, p, q;
+
+    // Leisten: an jedem Paket eine, dazwischen je eine leere
+    for (i = -17; i <= 17; i++) {
+      var sl = o.s + i * P / 2;
+      q = punkt(sl * L);
+      if (q.x < -10 || q.x > W + 10) continue;
+      var bruch = o.gebrochen && i % 2 === 0 && !q.flach && sl <= 1 - 0.5 * PW / L;
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(-q.w);
+      ctx.fillStyle = q.flach ? '#9b9d9f' : '#17191b';
+      if (bruch) ctx.fillRect(-7, -9, 4, 3); else ctx.fillRect(-7, -19, 7, 13);
+      ctx.restore();
     }
-    // gebrochene Leiste fällt mit dem Paket
-    var pw = 62, ph = 42, px = o.s * L;
-    if (o.gebrochen) { ctx.save(); ctx.translate(px - 12, -10); ctx.rotate(-0.9); ctx.fillRect(-3, -6, 7, 12); ctx.restore(); }
-    // Paket
-    ctx.fillStyle = '#c9a06a'; ctx.strokeStyle = '#7a5a2e'; ctx.lineWidth = 1.5;
-    ctx.fillRect(px, -6 - ph, pw, ph); ctx.strokeRect(px, -6 - ph, pw, ph);
-    ctx.fillStyle = '#e3cda3'; ctx.fillRect(px + pw / 2 - 5, -6 - ph, 10, ph);
-    ctx.restore();
 
-    // Angriffspunkt in Bildschirmkoordinaten
-    var d = o.s * L + pw / 2, h = 6 + ph / 2;
+    // Pakete: auf den flachen Bereichen ausgegraut
+    var haupt = null;
+    for (i = 0; i < liste.length; i++) {
+      // Die Mitte der Unterkante liegt auf der Strecke; an den Knicken kippt das Paket allmählich.
+      p = liste[i]; var c = p.s * L + PW / 2; q = punkt(c);
+      if (q.x < -PW - 10 || q.x > W + PW + 10) continue;
+      var anteil = Math.max(0, Math.min(1, (c + PW / 2) / PW, (L - c + PW / 2) / PW));
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(-beta * anteil);
+      if (p.gefallen) { ctx.save(); ctx.fillStyle = '#17191b'; ctx.translate(-PW / 2 - 10, -10); ctx.rotate(-0.9); ctx.fillRect(-3, -6, 7, 12); ctx.restore(); }
+      ctx.fillStyle = q.flach ? '#dedbd5' : '#c9a06a'; ctx.strokeStyle = q.flach ? '#b4b0a8' : '#7a5a2e'; ctx.lineWidth = 1.5;
+      ctx.fillRect(-PW / 2, -6 - PH, PW, PH); ctx.strokeRect(-PW / 2, -6 - PH, PW, PH);
+      ctx.fillStyle = q.flach ? '#ebe9e4' : '#e3cda3'; ctx.fillRect(-5, -6 - PH, 10, PH);
+      ctx.restore();
+      if (p.haupt) haupt = p;
+    }
+
+    // Angriffspunkt am Paket mit den Pfeilen
+    var d = haupt.s * L + PW / 2, h = 6 + PH / 2;
     var cx = x0 + ux * d + nx * h, cy = y0 + uy * d + ny * h;
     var k = KERN.kraefte(st.m, st.a);
     var ms = (H * 0.34) / (8 * KERN.G);                  // Pixel je Newton
@@ -257,7 +300,6 @@ if (typeof module !== 'undefined') module.exports = KERN;
     ctx.beginPath(); ctx.moveTo(cx - ux * 130, cy - uy * 130); ctx.lineTo(cx + ux * 60, cy + uy * 60); ctx.stroke();
     ctx.setLineDash([]);
 
-    // Komponenten
     if (st.komp) {
       var ex = cx - ux * k.entlang * ms, ey = cy - uy * k.entlang * ms;
       var sx = cx - nx * k.senkrecht * ms, sy = cy - ny * k.senkrecht * ms;
@@ -270,7 +312,6 @@ if (typeof module !== 'undefined') module.exports = KERN;
       if (k.senkrecht * ms > 18) schrift('F', st.a > 78 ? sx - 30 : Math.min(W - 30, sx + 8), sy + 4, FARBE.oliv, '⊥');
     }
 
-    // Gewichtskraft
     pfeil(cx, cy, cx, cy + k.FG * ms, FARBE.rot, 3.5);
     schrift('F', cx + 8, cy + k.FG * ms - 4, FARBE.rot, 'G');
 
@@ -281,6 +322,8 @@ if (typeof module !== 'undefined') module.exports = KERN;
     var wm = (w1 + w2) / 2;
     schrift('α', cx + Math.cos(wm) * (r + 14) - 5, cy + Math.sin(wm) * (r + 14) + 5, FARBE.achse);
     ctx.fillStyle = FARBE.achse; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, 7); ctx.fill();
+
+    return liste.ende;
   }
 
   // ---- Anzeige ---------------------------------------------------------------
@@ -293,36 +336,37 @@ if (typeof module !== 'undefined') module.exports = KERN;
     bb.style.width = Math.min(100, k.senkrecht / KERN.GRENZE_BAND * 80) + '%';
     bl.className = z.leisteHaelt ? '' : 'zuviel';
     bb.className = z.bandTraegt ? '' : 'zuviel';
-    var s = document.getElementById('status'), o = ort(st.t), txt = '', kl = '';
-    if (o.gebrochen) { txt = 'Die Leiste bricht. Das Paket stürzt zurück.'; kl = 'nein'; }
-    else if (o.ende) { txt = 'Die Leiste hält. Das Paket kommt oben an.'; kl = 'ok'; }
-    else if (!st.laeuft && st.t === 0) txt = 'Das Band steht.';
+    var s = document.getElementById('status'), o = lage(st.t), txt = '', kl = '';
+    if (o.gebrochen) { txt = 'Die Leisten brechen. Die Pakete stürzen zurück.'; kl = 'nein'; }
+    else if (st.t === 0) txt = 'Das Band steht.';
+    else if (z.leisteHaelt && st.t > 1.2) { txt = 'Die Leisten halten. Die Pakete kommen oben an.'; kl = 'ok'; }
     else txt = 'Das Band läuft.';
     if (!z.bandTraegt) { txt += ' Das Band ist überlastet.'; kl = 'nein'; }
     s.textContent = txt; s.className = 'status ' + kl;
+    elStart.textContent = st.laeuft ? 'Band anhalten' : 'Band starten';
   }
 
   // ---- Ablauf ----------------------------------------------------------------
-  var letzter = 0;
+  var letzter = 0, amEnde = false;
   function schritt(jetzt) {
     if (!st.laeuft) return;
     var dt = Math.min(0.05, (jetzt - letzter) / 1000); letzter = jetzt;
     st.t += dt;
-    var o = ort(st.t);
-    if (o.ende) st.laeuft = false;
-    zeichne(); anzeige();
+    amEnde = zeichne();
+    if (amEnde) st.laeuft = false;
+    anzeige();
     if (st.laeuft) requestAnimationFrame(schritt);
   }
   function start() {
-    if (st.laeuft) return;
-    if (ort(st.t).ende) st.t = 0;
-    st.laeuft = true; letzter = performance.now(); requestAnimationFrame(schritt);
+    if (st.laeuft) { st.laeuft = false; anzeige(); return; }
+    if (amEnde) st.t = 0;
+    amEnde = false; st.laeuft = true; letzter = performance.now(); anzeige(); requestAnimationFrame(schritt);
   }
-  function zurueck() { st.laeuft = false; st.t = 0; zeichne(); anzeige(); }
+  function zurueck() { st.laeuft = false; st.t = 0; amEnde = zeichne(); anzeige(); }
 
   elA.addEventListener('input', function () { st.a = +elA.value; zurueck(); });
   elM.addEventListener('input', function () { st.m = +elM.value; zurueck(); });
-  document.getElementById('start').addEventListener('click', start);
+  elStart.addEventListener('click', start);
   document.getElementById('zurueck').addEventListener('click', zurueck);
   document.getElementById('komp').addEventListener('click', function () {
     st.komp = !st.komp;
@@ -338,7 +382,7 @@ if (typeof module !== 'undefined') module.exports = KERN;
   if (q.has('m')) { st.m = Math.max(1, Math.min(8, +q.get('m'))); elM.value = st.m; }
   if (q.get('k') === '1') document.getElementById('komp').click();
   if (q.has('t')) st.t = +q.get('t');
-  zeichne(); anzeige();
+  amEnde = zeichne(); anzeige();
 })();
 </script>
 </body>
