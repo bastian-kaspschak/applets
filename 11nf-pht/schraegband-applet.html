@@ -6,7 +6,8 @@
 <title>Das Schrägband: Hält die Leiste das Paket?</title>
 <!--
   Applet zum Prüfauftrag "Gebrochene Leisten am Schrägband" (Kräfte zerlegen), 11NF PHT.
-  Ein Schrägband mit Querleisten trägt Pakete nach oben; links und rechts schließen
+  Ein Schrägband mit Querleisten trägt Pakete nach oben (endlose Gurte: die Leisten laufen
+  an den Rollen nach unten und auf der Unterseite zurück); links und rechts schließen
   flache Bänder an (ausgegraut), auf denen die Pakete ankommen und verschwinden. Einstellbar sind der
   Winkel α zwischen Gewichtskraft und Band (30° bis 90°) und die Masse des Pakets.
   "Band starten" zeigt, ob die Leisten halten oder brechen.
@@ -206,14 +207,31 @@ if (typeof module !== 'undefined') module.exports = KERN;
       ctx.strokeText(sub, x + w + 1, y + 5); ctx.fillText(sub, x + w + 1, y + 5);
     }
   }
-  // ein Stück Band von (0,0) nach rechts, Länge l, im aktuellen Koordinatensystem
-  function bandstueck(l, grau) {
-    ctx.fillStyle = grau ? '#d3d6d9' : '#7d8a96'; ctx.fillRect(-4, 4, l + 8, 9);
-    ctx.fillStyle = grau ? '#b3b5b7' : '#35383b'; ctx.fillRect(0, -6, l, 12);
+  // Ein endloses Band im aktuellen Koordinatensystem: Rollenachsen bei (0,0) und (l,0), Radius R.
+  // Der Gurt läuft oben nach rechts, um die Rolle nach unten, unten zurück und wieder hoch.
+  function band(l, R, grau) {
+    ctx.fillStyle = grau ? '#d3d6d9' : '#7d8a96'; ctx.fillRect(0, -2.5, l, 5);
+    ctx.fillStyle = grau ? '#c9cbcd' : '#5b6066';
+    ctx.beginPath(); ctx.arc(0, 0, R - 2, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(l, 0, R - 2, 0, 7); ctx.fill();
+    ctx.strokeStyle = grau ? '#b3b5b7' : '#35383b'; ctx.lineWidth = 4; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(0, -R); ctx.lineTo(l, -R); ctx.arc(l, 0, R, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(0, R); ctx.arc(0, 0, R, Math.PI / 2, 1.5 * Math.PI); ctx.stroke();
+    ctx.fillStyle = grau ? '#b3b5b7' : '#35383b';
+    ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(l, 0, 2.5, 0, 7); ctx.fill();
   }
-  function rolle(x, grau) {
-    ctx.fillStyle = grau ? '#c3c5c7' : '#5b6066'; ctx.beginPath(); ctx.arc(x, 0, 9, 0, 7); ctx.fill();
-    ctx.fillStyle = grau ? '#b3b5b7' : '#35383b'; ctx.beginPath(); ctx.arc(x, 0, 3, 0, 7); ctx.fill();
+  // Eine Leiste am Ort ll auf dem Umlauf des Gurts (0 = oben über der ersten Rolle):
+  // oben steht sie nach oben, an der Rolle dreht sie nach unten, unten hängt sie.
+  function leiste(ll, l, R, farbe, stumpf) {
+    var x, y, th;
+    if (ll <= l) { x = ll; y = -R; th = 0; }
+    else if (ll <= l + Math.PI * R) { th = (ll - l) / R; x = l + R * Math.sin(th); y = -R * Math.cos(th); }
+    else if (ll <= 2 * l + Math.PI * R) { x = l - (ll - l - Math.PI * R); y = R; th = Math.PI; }
+    else { th = Math.PI + (ll - 2 * l - Math.PI * R) / R; x = R * Math.sin(th); y = -R * Math.cos(th); }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(th); ctx.fillStyle = farbe;
+    if (stumpf) ctx.fillRect(-7, -5, 4, 3); else ctx.fillRect(-7, -15, 7, 13);
+    ctx.restore();
   }
 
   function zeichne() {
@@ -225,13 +243,17 @@ if (typeof module !== 'undefined') module.exports = KERN;
     ctx.clearRect(0, 0, W, H);
 
     var beta = (90 - st.a) * Math.PI / 180;            // Neigung des Schrägbands
-    var y0 = Math.round(H * 0.68);                      // Höhe des Fußes
+    var y0 = Math.round(H * 0.66);                      // Höhe des Fußes
     var L = Math.min(W * 0.6, (y0 - 30) / Math.sin(Math.PI / 3));
     var x0 = Math.round((W - L) / 2);
     var ux = Math.cos(beta), uy = -Math.sin(beta);      // bandaufwärts (Bildschirm)
     var nx = -Math.sin(beta), ny = -Math.cos(beta);     // vom Band weg
     var xT = x0 + ux * L, yT = y0 + uy * L;             // oberes Ende
-    var boden = y0 + 20;
+    // Leistenabstand dL; der Rollenradius ist so gewählt, dass der Umlauf jedes Gurts ein
+    // Vielfaches von dL ist (2 · Länge + 2πR mit 2πR = dL). So laufen die Leisten ohne Sprung um.
+    var dL = P * L / 2, R = dL / (2 * Math.PI), SURF = R + 2, luecke = 2 * R + 3;
+    var boden = y0 + R + 24;
+    function halb(x) { return Math.ceil(x / (dL / 2)) * (dL / 2); }
 
     // Ort auf der Strecke: u < 0 flach links, 0..L Schrägband, u > L flach rechts
     function punkt(u) {
@@ -246,32 +268,31 @@ if (typeof module !== 'undefined') module.exports = KERN;
 
     // Stützen: flache Bereiche ausgegraut
     ctx.lineWidth = 5; ctx.lineCap = 'butt';
-    [[14, y0, true], [W - 14, yT, true], [x0 + ux * L * 0.02, y0 + uy * L * 0.02, false], [x0 + ux * L * 0.98, y0 + uy * L * 0.98, false]]
+    [[14, y0, true], [W - 14, yT, true], [x0 + ux * L * 0.04, y0 + uy * L * 0.04, false], [x0 + ux * L * 0.96, y0 + uy * L * 0.96, false]]
       .forEach(function (s) {
         ctx.strokeStyle = s[2] ? '#cdd1d4' : '#7d8a96';
-        ctx.beginPath(); ctx.moveTo(s[0], s[1] + 8); ctx.lineTo(s[0], boden); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(s[0], s[1]); ctx.lineTo(s[0], boden); ctx.stroke();
       });
-
-    // Bänder
-    ctx.save(); ctx.translate(-10, y0); bandstueck(x0 + 10, true); ctx.restore();
-    ctx.save(); ctx.translate(xT, yT); bandstueck(W - xT + 10, true); ctx.restore();
-    ctx.save(); ctx.translate(x0, y0); ctx.rotate(-beta); bandstueck(L, false); ctx.restore();
-    ctx.save(); ctx.translate(x0, y0); rolle(0, false); ctx.restore();
-    ctx.save(); ctx.translate(xT, yT); rolle(0, false); ctx.restore();
 
     var o = lage(st.t), liste = pakete(o, L), i, p, q;
 
-    // Leisten: an jedem Paket eine, dazwischen je eine leere
-    for (i = -17; i <= 17; i++) {
-      var sl = o.s + i * P / 2;
-      q = punkt(sl * L);
-      if (q.x < -10 || q.x > W + 10) continue;
-      var bruch = o.gebrochen && i % 2 === 0 && !q.flach && sl <= 1 - 0.5 * PW / L;
-      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(-q.w);
-      ctx.fillStyle = q.flach ? '#9b9d9f' : '#17191b';
-      if (bruch) ctx.fillRect(-7, -9, 4, 3); else ctx.fillRect(-7, -19, 7, 13);
+    // Drei endlose Bänder mit umlaufenden Leisten: flach links, Schrägband, flach rechts.
+    // Oben steht an jedem Paket eine Leiste, dazwischen je eine leere.
+    var lLinks = halb(x0 - luecke + 30), lRechts = halb(W - xT - luecke + 30);
+    [{ ox: x0 - luecke - lLinks, oy: y0, w: 0, l: lLinks, u0: -luecke - lLinks, grau: true },
+     { ox: x0, oy: y0, w: beta, l: L, u0: 0, grau: false },
+     { ox: xT + luecke, oy: yT, w: 0, l: lRechts, u0: L + luecke, grau: true }].forEach(function (b) {
+      ctx.save(); ctx.translate(b.ox, b.oy); ctx.rotate(-b.w);
+      band(b.l, R, b.grau);
+      var umlauf = 2 * b.l + 2 * Math.PI * R;
+      var l0 = (((o.s * L - b.u0) % dL) + dL) % dL;
+      for (var ll = l0; ll < umlauf - 0.01; ll += dL) {
+        var stumpf = false;
+        if (o.gebrochen && !b.grau && ll <= L - 0.5 * PW) stumpf = Math.round((ll / L - o.s) / (P / 2)) % 2 === 0;
+        leiste(ll, b.l, R, b.grau ? '#9b9d9f' : '#17191b', stumpf);
+      }
       ctx.restore();
-    }
+    });
 
     // Pakete: auf den flachen Bereichen ausgegraut
     var haupt = null;
@@ -281,16 +302,16 @@ if (typeof module !== 'undefined') module.exports = KERN;
       if (q.x < -PW - 10 || q.x > W + PW + 10) continue;
       var anteil = Math.max(0, Math.min(1, (c + PW / 2) / PW, (L - c + PW / 2) / PW));
       ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(-beta * anteil);
-      if (p.gefallen) { ctx.save(); ctx.fillStyle = '#17191b'; ctx.translate(-PW / 2 - 10, -10); ctx.rotate(-0.9); ctx.fillRect(-3, -6, 7, 12); ctx.restore(); }
+      if (p.gefallen) { ctx.save(); ctx.fillStyle = '#17191b'; ctx.translate(-PW / 2 - 10, -SURF - 4); ctx.rotate(-0.9); ctx.fillRect(-3, -6, 7, 12); ctx.restore(); }
       ctx.fillStyle = q.flach ? '#dedbd5' : '#c9a06a'; ctx.strokeStyle = q.flach ? '#b4b0a8' : '#7a5a2e'; ctx.lineWidth = 1.5;
-      ctx.fillRect(-PW / 2, -6 - PH, PW, PH); ctx.strokeRect(-PW / 2, -6 - PH, PW, PH);
-      ctx.fillStyle = q.flach ? '#ebe9e4' : '#e3cda3'; ctx.fillRect(-5, -6 - PH, 10, PH);
+      ctx.fillRect(-PW / 2, -SURF - PH, PW, PH); ctx.strokeRect(-PW / 2, -SURF - PH, PW, PH);
+      ctx.fillStyle = q.flach ? '#ebe9e4' : '#e3cda3'; ctx.fillRect(-5, -SURF - PH, 10, PH);
       ctx.restore();
       if (p.haupt) haupt = p;
     }
 
     // Angriffspunkt am Paket mit den Pfeilen
-    var d = haupt.s * L + PW / 2, h = 6 + PH / 2;
+    var d = haupt.s * L + PW / 2, h = SURF + PH / 2;
     var cx = x0 + ux * d + nx * h, cy = y0 + uy * d + ny * h;
     var k = KERN.kraefte(st.m, st.a);
     var ms = (H * 0.34) / (8 * KERN.G);                  // Pixel je Newton
