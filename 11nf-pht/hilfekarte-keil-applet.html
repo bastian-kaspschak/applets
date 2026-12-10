@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hilfekarte: Der Spaltkeil</title>
+<!--
+  Digitale Hilfekarte zum Arbeitsblatt "Der Spaltkeil: eine Kraft in zwei Richtungen
+  zerlegen", 11NF PHT. Je Aufgabe drei Hilfen, die der Reihe nach geoeffnet werden;
+  gezeichnet und gerechnet wird auf dem Blatt. Das Bild zeigt mit den Hilfen einzelne
+  Zeichenschritte, aber nie einen Wert. Pruefung eigener Werte mit Hinweis auf den
+  typischen Fehler.
+  "Ausprobieren": Keilwinkel und Kraft einstellen, Zerlegung zuschalten.
+
+  Eine Datei, kein Internet noetig: HTML, CSS und JavaScript zusammen, keine
+  Bibliothek, keine Web-Fonts.
+
+  Zahlen des Blatts (F = 300 N, F1 = F : (2 · sin(halber Keilwinkel))):
+  Keil A 60°: 300 N. Keil B 30°: 579,6 N. Zusatz 20°: 863,8 N; F1 > F unter 60°.
+
+  Der erste Skriptblock (id "kern") ist DOM-frei und wird von einem Node-Test
+  geladen. URL-Parameter fuer Screenshots: ?a=<1..4 oder frei>&h=<hilfen>&k=<A|B>&w=<winkel>&z=1.
+-->
+<style>
+  :root {
+    --rot: #B01A15; --stahl: #35638A; --oliv: #71803C;
+    --grau: #B5B5B5; --text: #222; --achse: #26261E;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--text); background: #fff; line-height: 1.45; }
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex;
+           flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+  header .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  main { max-width: 1120px; margin: 0 auto; padding: 14px 18px 30px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  p.lead { margin: 12px 0 14px; font-size: 16px; }
+  sub { font-size: 0.72em; }
+
+  .aufgaben { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; }
+  .aufgaben .lbl { font-size: 10px; letter-spacing: .12em; color: #777; text-transform: uppercase; margin-right: 6px; }
+  .aufgaben button { min-width: 48px; font-size: 18px; font-weight: 600; }
+  .aufgaben button.frei { font-size: 15px; margin-left: 10px; }
+  button { font: inherit; font-size: 15px; padding: 8px 14px; border: 1px solid var(--stahl);
+           background: #fff; color: var(--stahl); cursor: pointer; border-radius: 0; min-height: 44px; }
+  button:hover { background: var(--stahl); color: #fff; }
+  button.akt { background: var(--stahl); color: #fff; }
+  button:disabled { border-color: var(--grau); color: #999; background: #f3f3f0; cursor: default; }
+
+  .zwei { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; align-items: start; }
+  .zwei > * { min-width: 0; }
+  .zwei.solo { grid-template-columns: 1fr; }
+  canvas { display: block; width: 100%; height: 380px; border: 1px solid var(--grau); background: #fff; }
+  .legende { font-size: 13px; color: #555; margin-top: 6px; }
+
+  .leiste { display: none; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 10px 0 2px; font-size: 15px; }
+  .leiste.an { display: flex; }
+  .leiste label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+  .leiste label.regler { flex: 1 1 240px; min-width: 0; }
+  .leiste input[type=range] { flex: 1 1 auto; min-width: 0; accent-color: var(--stahl); height: 30px; }
+  .leiste input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--stahl); }
+  .leiste .wert { min-width: 4.2em; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .werte { display: none; margin-top: 8px; font-size: 17px; }
+  .werte.an { display: block; }
+  .werte .erg { color: var(--oliv); font-weight: 600; }
+
+  .box { border: 1px solid var(--grau); padding: 10px 14px; background: #fff; margin-bottom: 12px; }
+  .box .lbl { font-size: 10px; letter-spacing: .12em; color: #777; text-transform: uppercase; }
+  .box h2 { font-size: 17px; margin: 2px 0 8px; }
+  .hilfe { border-left: 4px solid var(--stahl); background: #f7f9fb; padding: 10px 12px 8px; margin: 8px 0; font-size: 16px; line-height: 1.6; }
+  .hilfe .t { display: block; font-size: 10px; letter-spacing: .12em; color: var(--stahl); text-transform: uppercase; margin-bottom: 3px; line-height: 1.3; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .pruef .z { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 12px 0 2px; font-size: 17px; }
+  .pruef input[type=text] { font: inherit; font-size: 16px; padding: 6px 6px; min-height: 40px; text-align: center;
+        border: 1px solid var(--grau); width: 5.2em; font-variant-numeric: tabular-nums; }
+  .pruef select { font: inherit; font-size: 16px; padding: 8px 6px; min-height: 44px; border: 1px solid var(--grau); background: #fff; max-width: 100%; }
+  .fb { font-size: 15px; font-weight: 600; min-height: 1.2em; line-height: 1.5; margin: 2px 0 6px; }
+  .fb.ok { color: var(--oliv); }
+  .fb.nein { color: var(--rot); }
+  footer { font-size: 11px; color: #777; padding: 0 18px 12px; }
+
+  @media (max-width: 820px) { .zwei { grid-template-columns: 1fr; } canvas { height: 320px; } }
+  @media (max-width: 480px) {
+    main { padding: 10px 10px 24px; } header { padding: 8px 10px; gap: 4px 16px; }
+    .aufgaben button { min-width: 44px; padding: 8px 10px; }
+    .aufgaben button.frei { margin-left: 0; }
+    canvas { height: 270px; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) { canvas { height: 250px; } }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="k">Fach</span>Physiktechnik</div>
+  <div><span class="k">Kurs</span>11NF PHT</div>
+  <div><span class="k">Reihe</span>Kräfte zerlegen</div>
+  <div><span class="k">Thema</span>Der Spaltkeil</div>
+</header>
+<main>
+  <h1>Hilfekarte zum Spaltkeil</h1>
+  <p class="lead" id="lead"></p>
+
+  <div class="aufgaben" id="wahl">
+    <span class="lbl">Aufgabe</span>
+    <button data-nr="1">1</button><button data-nr="2">2</button><button data-nr="3">3</button><button data-nr="4">4</button>
+    <button data-nr="frei" class="frei">Ausprobieren</button>
+  </div>
+
+  <div class="zwei" id="zwei">
+    <div>
+      <canvas id="bild" aria-label="Keil mit Kraftpfeilen"></canvas>
+      <div class="legende" id="legende"></div>
+      <div class="leiste" id="keil_leiste">
+        <button id="k_a" class="akt">Keil A</button>
+        <button id="k_b">Keil B</button>
+      </div>
+      <div class="leiste" id="frei_leiste">
+        <label class="regler">Keilwinkel <input type="range" id="r_w" min="25" max="90" step="1" value="60"><span class="wert" id="t_w"></span></label>
+        <label class="regler">Kraft F <input type="range" id="r_f" min="100" max="400" step="10" value="300"><span class="wert" id="t_f"></span></label>
+        <label><input type="checkbox" id="zeige"> Zerlegung zeigen</label>
+      </div>
+      <div class="werte" id="werte"></div>
+    </div>
+
+    <div id="rechts">
+      <div class="box">
+        <div class="lbl" id="kopf">Aufgabe 1</div>
+        <h2 id="titel"></h2>
+        <div id="hilfen"></div>
+        <div class="btns" id="hilfe_btns"><button id="mehr" class="akt">Hilfe 1 öffnen</button></div>
+      </div>
+      <div class="box pruef" id="pruef">
+        <div class="lbl">Prüfe deine Werte</div>
+        <div id="pruef_inhalt"></div>
+        <div class="btns"><button id="pruefen">Prüfen</button></div>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>Physiktechnik 11NF PHT · hilfekarte-keil-applet.html</footer>
+
+<script id="kern">
+// ---------------------------------------------------------------------------
+//  Kern: Rechnung, Aufgaben, Hilfetexte, Pruefung. Kein Zugriff auf das Dokument.
+// ---------------------------------------------------------------------------
+var Kern = (function () {
+  'use strict';
+
+  var F1 = 'F<sub>1</sub>', F2 = 'F<sub>2</sub>';
+
+  // Flankenkraft am symmetrischen Keil ohne Reibung
+  function flanke(F, keilwinkel) { return F / (2 * Math.sin(keilwinkel / 2 * Math.PI / 180)); }
+
+  function zahl(txt) {
+    if (txt == null) return NaN;
+    var z = String(txt).trim().replace(/\s/g, '').replace(/[−–]/g, '-').replace(/N$/i, '').replace(/°$/, '').replace(',', '.');
+    if (z === '' || !/^[-+]?\d*\.?\d+$/.test(z)) return NaN;
+    return parseFloat(z);
+  }
+
+  var AUFGABEN = {
+    1: {
+      titel: 'Das Kräfteparallelogramm zeichnen',
+      bild: function (h, keil) { return { winkel: keil === 'B' ? 30 : 60, F: 300, linien: true, parallelen: h >= 2, ecken: h >= 2 }; },
+      text: 'Das Bild ist nicht maßstäblich. Miss auf dem Arbeitsblatt.',
+      hilfen: [
+        'Die Kraft F ist die Diagonale des Parallelogramms. Die gestrichelten Linien geben die Richtungen der Seiten vor. Lege das Geodreieck an eine gestrichelte Linie. Verschiebe es parallel, bis die Kante durch die Spitze von F geht. Zeichne dort die Linie.',
+        'Im Bild siehst du jetzt beide Parallelen. Jede Parallele schneidet eine gestrichelte Linie. Die beiden Schnittpunkte sind die seitlichen Ecken des Parallelogramms.',
+        F1 + ' reicht von P bis zur linken Ecke, ' + F2 + ' von P bis zur rechten Ecke. Miss die Länge in cm und rechne um: 1 cm entspricht 100 N. Beispiel: 4,2 cm entsprechen 420 N.'
+      ],
+      pruef: [
+        { id: 'p1a', vor: 'Keil A: ' + F1 + ' =', nach: 'N', soll: 300, tol: 20, tipp: 'Miss den Pfeil von P bis zur Ecke noch einmal. 1 cm entspricht 100 N.',
+          fallen: [{ w: 150, tol: 8, t: 'Du hast F halbiert. Die Kraft teilt sich nicht einfach auf. Zeichne das Parallelogramm und miss.' },
+                   { w: 3, tol: 0.3, t: 'Das ist die Länge in cm. Rechne um: 1 cm entspricht 100 N.' },
+                   { w: 260, tol: 8, t: 'Miss entlang des Pfeils, nicht waagerecht.' }] },
+        { id: 'p1b', vor: 'Keil B: ' + F1 + ' =', nach: 'N', soll: 580, tol: 30, tipp: 'Die Parallelen müssen genau durch die Spitze von F gehen. Miss von P bis zur Ecke.',
+          fallen: [{ w: 150, tol: 8, t: 'Du hast F halbiert. Die Kraft teilt sich nicht einfach auf. Zeichne das Parallelogramm und miss.' },
+                   { w: 5.8, tol: 0.4, t: 'Das ist die Länge in cm. Rechne um: 1 cm entspricht 100 N.' },
+                   { w: 300, tol: 12, t: 'Das ist der Wert von Keil A. Bei Keil B liegen die gestrichelten Linien flacher.' }] }
+      ]
+    },
+    2: {
+      titel: 'Keil A berechnen',
+      bild: function () { return { winkel: 60, F: 300, pfeile: true, koord: true }; },
+      text: 'Jede Flankenkraft bildet mit der Waagerechten den halben Keilwinkel.',
+      hilfen: [
+        F2 + ' zeigt nach rechts unten. Die x-Komponente ist also positiv, die y-Komponente negativ. Die Beträge der Komponenten sind dieselben wie bei ' + F1 + '.',
+        'Addiere x zu x und y zu y. Die x-Komponenten heben sich auf: Es bleibt 0. Die y-Komponenten sind gleich. Zusammen sind es −2 · ' + F1 + ' · sin 30°.',
+        'Gleichung: 2 · ' + F1 + ' · sin 30° = 300 N. Teile beide Seiten durch 2 · sin 30°. Beispiel mit anderen Zahlen: 2 · ' + F1 + ' · sin 20° = 200 N ergibt ' + F1 + ' = 200 N : (2 · 0,342) = 292 N.'
+      ],
+      pruef: [
+        { id: 'p2x', art: 'wahl', vor: 'a) x-Komponente von ' + F2 + ':', optionen: ['+F₁ · cos 30°', '−F₁ · cos 30°', '+F₁ · sin 30°'], soll: '+F₁ · cos 30°',
+          tipp: 'Der Pfeil zeigt nach rechts. Waagerecht gehört zum Kosinus, weil der Winkel an der Waagerechten liegt.' },
+        { id: 'p2y', art: 'wahl', vor: 'y-Komponente von ' + F2 + ':', optionen: ['+F₁ · sin 30°', '−F₁ · sin 30°', '−F₁ · cos 30°'], soll: '−F₁ · sin 30°',
+          tipp: 'Der Pfeil zeigt nach unten. Die y-Komponente ist negativ.' },
+        { id: 'p2c', vor: 'c) ' + F1 + ' =', nach: 'N', soll: 300, tol: 2, tipp: 'Löse 2 · F₁ · sin 30° = 300 N nach F₁ auf.',
+          fallen: [{ w: 600, tol: 3, t: 'Du hast durch sin 30° geteilt, aber die 2 vergessen. Es drücken zwei Flanken.' },
+                   { w: 173.2, tol: 2, t: 'Prüfe zwei Dinge: Rechnest du mit dem Sinus? Rechnest du mit dem halben Keilwinkel 30°?' },
+                   { w: 150, tol: 2, t: 'Du hast nur F halbiert. Es fehlt sin 30° im Nenner.' },
+                   { w: 151.8, tol: 1, t: 'Dein Taschenrechner rechnet im Bogenmaß. Stelle ihn auf Grad (DEG).' }] }
+      ]
+    },
+    3: {
+      titel: 'Keil B berechnen',
+      bild: function () { return { winkel: 30, F: 300, pfeile: true, koord: true }; },
+      text: 'Jede Flankenkraft bildet mit der Waagerechten den halben Keilwinkel.',
+      hilfen: [
+        'Der Keilwinkel von Keil B ist 30°. Der halbe Keilwinkel ist 15°. Ersetze in deiner Rechnung aus Aufgabe 2 überall 30° durch 15°.',
+        'Gleichung: 2 · ' + F1 + ' · sin 15° = 300 N.',
+        'sin 15° = 0,2588. Prüfe, ob dein Taschenrechner auf Grad (DEG) steht. Dein Messwert aus Aufgabe 1 darf um etwa 30 N abweichen.'
+      ],
+      pruef: [
+        { id: 'p3', vor: F1 + ' =', nach: 'N', soll: 579.6, tol: 3, tipp: 'Löse 2 · F₁ · sin 15° = 300 N nach F₁ auf.',
+          fallen: [{ w: 1159.1, tol: 4, t: 'Du hast durch sin 15° geteilt, aber die 2 vergessen. Es drücken zwei Flanken.' },
+                   { w: 300, tol: 2, t: 'Du hast mit 30° gerechnet. In die Rechnung gehört der halbe Keilwinkel: 15°.' },
+                   { w: 155.3, tol: 2, t: 'Du hast mit dem Kosinus gerechnet. Die y-Komponente gehört zum Sinus.' },
+                   { w: 230.7, tol: 2, t: 'Dein Taschenrechner rechnet im Bogenmaß. Stelle ihn auf Grad (DEG).' }] }
+      ]
+    },
+    4: {
+      titel: 'Zusatz: das Beil',
+      bild: function () { return { winkel: 25, F: 300, pfeile: false, linien: true }; },
+      text: 'Das Bild zeigt einen schlanken Keil. Probiere den Winkel unter „Ausprobieren“ aus.',
+      hilfen: [
+        'Zu a): Der halbe Keilwinkel ist 10°. Rechne wie in Aufgabe 3.',
+        'Zu a): ' + F1 + ' = 300 N : (2 · sin 10°).',
+        'Zu b): Sieh dir Keil A an. Dort ist die Flankenkraft genau so groß wie F. Überlege mit deinen Ergebnissen von Keil B und vom Beil, in welche Richtung die Flankenkraft wächst.'
+      ],
+      pruef: [
+        { id: 'p4a', vor: 'a) ' + F1 + ' =', nach: 'N', soll: 863.8, tol: 4, tipp: 'Löse 2 · F₁ · sin 10° = 300 N nach F₁ auf.',
+          fallen: [{ w: 1727.6, tol: 6, t: 'Du hast die 2 vergessen. Es drücken zwei Flanken.' },
+                   { w: 438.6, tol: 3, t: 'Du hast mit 20° gerechnet. In die Rechnung gehört der halbe Keilwinkel: 10°.' }] },
+        { id: 'p4b', vor: 'b) Die Flankenkraft ist größer als F für Keilwinkel unter', nach: '°', soll: 60, tol: 0.5, tipp: 'Bei welchem Keil vom Blatt war die Flankenkraft genau 300 N?',
+          fallen: [{ w: 30, tol: 0.5, t: '30° ist der halbe Keilwinkel von Keil A. Gefragt ist der Keilwinkel.' }] }
+      ]
+    }
+  };
+
+  // Rueckgabe: { ok, text }
+  function pruefe(p, eingabe) {
+    if (p.art === 'wahl') {
+      if (!eingabe) return { ok: false, text: 'Wähle eine Antwort.' };
+      return eingabe === p.soll ? { ok: true, text: 'Richtig.' } : { ok: false, text: p.tipp };
+    }
+    var x = zahl(eingabe);
+    if (isNaN(x)) return { ok: false, text: 'Gib eine Zahl ein.' };
+    x = Math.abs(x);
+    if (Math.abs(x - p.soll) <= p.tol) return { ok: true, text: 'Richtig.' };
+    var f = p.fallen || [];
+    for (var i = 0; i < f.length; i++) if (Math.abs(x - f[i].w) <= f[i].tol) return { ok: false, text: f[i].t };
+    return { ok: false, text: p.tipp };
+  }
+
+  return { flanke: flanke, zahl: zahl, AUFGABEN: AUFGABEN, pruefe: pruefe };
+})();
+if (typeof module !== 'undefined') module.exports = Kern;
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var FARBE = { rot: '#B01A15', stahl: '#35638A', oliv: '#71803C', achse: '#26261E', grau: '#B5B5B5' };
+  var st = { nr: '1', hilfen: 0, keil: 'A', winkel: 60, F: 300, zeige: false };
+  var cv = $('bild'), ctx = cv.getContext('2d');
+
+  // ---- Zeichnen ------------------------------------------------------------
+  function pfeil(x1, y1, x2, y2, farbe, breite) {
+    var a = Math.atan2(y2 - y1, x2 - x1), L = 11;
+    ctx.strokeStyle = farbe; ctx.fillStyle = farbe; ctx.lineWidth = breite || 3; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - Math.cos(a) * L * 0.8, y2 - Math.sin(a) * L * 0.8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - L * Math.cos(a - 0.38), y2 - L * Math.sin(a - 0.38));
+    ctx.lineTo(x2 - L * Math.cos(a + 0.38), y2 - L * Math.sin(a + 0.38));
+    ctx.closePath(); ctx.fill();
+  }
+  function schrift(txt, x, y, farbe, fett, W) {
+    ctx.font = (fett ? '600 ' : '') + '15px "Segoe UI", Arial, sans-serif';
+    var b = ctx.measureText(txt).width;
+    x = Math.max(4 + b / 2, Math.min(W - 4 - b / 2, x));
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.setLineDash([]); ctx.strokeText(txt, x, y);
+    ctx.fillStyle = farbe; ctx.fillText(txt, x, y);
+  }
+
+  function zeichne() {
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+
+    var frei = st.nr === 'frei';
+    var o = frei ? { winkel: st.winkel, F: st.F, holz: true, linien: st.zeige, parallelen: st.zeige, pfeile: st.zeige, werte: st.zeige }
+                 : Kern.AUFGABEN[st.nr].bild(st.hilfen, st.keil);
+    var h = o.winkel / 2 * Math.PI / 180, cx = W / 2, y0 = 30, hK = H - 78;
+    var px = cx, py = y0 + hK * 0.17;
+    var maxN = frei ? 960 : 640;
+    var s = Math.min((W / 2 - 24) / maxN, (hK * 0.72) / 400);
+    var F1 = Kern.flanke(o.F, o.winkel);
+    var ux = Math.cos(h), uy = Math.sin(h);
+    var hw = Math.min(hK * Math.tan(h), W / 2 - 6);
+
+    if (o.holz) {
+      ctx.fillStyle = '#ead9bd'; ctx.fillRect(10, y0 + hK * 0.3, W - 20, hK * 0.7 + 38);
+      ctx.strokeStyle = '#b99a6b'; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.strokeRect(10, y0 + hK * 0.3, W - 20, hK * 0.7 + 38);
+      ctx.strokeStyle = '#8a6c42'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, y0 + hK); ctx.lineTo(cx - 3, y0 + hK + 14); ctx.lineTo(cx + 2, y0 + hK + 26); ctx.lineTo(cx - 1, y0 + hK + 38); ctx.stroke();
+    }
+    // Keil
+    ctx.fillStyle = o.holz ? '#dfe6ec' : '#eef2f6'; ctx.strokeStyle = FARBE.achse; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(cx - hw, y0); ctx.lineTo(cx + hw, y0); ctx.lineTo(cx, y0 + hK); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    var c1 = [px - F1 * s * ux, py + F1 * s * uy], c2 = [px + F1 * s * ux, py + F1 * s * uy];
+    var tx = px, ty = py + o.F * s;
+    var lang = Math.max(F1 * s + 34, 90);
+
+    if (o.koord) {
+      ctx.strokeStyle = '#999'; ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.moveTo(px - Math.min(W / 2 - 10, 230), py); ctx.lineTo(px + Math.min(W / 2 - 10, 230), py); ctx.stroke();
+      ctx.setLineDash([]); ctx.strokeStyle = FARBE.achse;
+      var r = Math.min(64, F1 * s * 0.6);
+      ctx.beginPath(); ctx.arc(px, py, r, 0, h); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, py, r, Math.PI - h, Math.PI); ctx.stroke();
+      var wt = (o.winkel / 2) + '°';
+      schrift(wt, px + (r + 20) * Math.cos(h / 2), py + (r + 20) * Math.sin(h / 2) + 2, FARBE.achse, false, W);
+      schrift(wt, px - (r + 20) * Math.cos(h / 2), py + (r + 20) * Math.sin(h / 2) + 2, FARBE.achse, false, W);
+    }
+    if (o.linien) {
+      ctx.strokeStyle = FARBE.stahl; ctx.lineWidth = 1.5; ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - lang * ux, py + lang * uy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + lang * ux, py + lang * uy); ctx.stroke();
+    }
+    if (o.parallelen) {
+      ctx.strokeStyle = FARBE.oliv; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(c1[0], c1[1]); ctx.lineTo(tx, ty); ctx.lineTo(c2[0], c2[1]); ctx.stroke();
+    }
+    if (o.pfeile) {
+      pfeil(px, py, c1[0], c1[1], FARBE.oliv); pfeil(px, py, c2[0], c2[1], FARBE.oliv);
+      var dy = o.koord ? 17 : -15, t = o.koord ? 0.82 : 0.5;
+      schrift('F₁', px + (c1[0] - px) * t - 6, py + (c1[1] - py) * t + dy, FARBE.oliv, true, W);
+      schrift('F₂', px + (c2[0] - px) * t + 6, py + (c2[1] - py) * t + dy, FARBE.oliv, true, W);
+    }
+    pfeil(px, py, tx, ty, FARBE.rot);
+    schrift('F', px + 14, py + o.F * s * 0.68, FARBE.rot, true, W);
+    if (o.ecken) {
+      ctx.strokeStyle = FARBE.oliv; ctx.lineWidth = 2; ctx.setLineDash([]);
+      [c1, c2].forEach(function (c) { ctx.beginPath(); ctx.arc(c[0], c[1], 7, 0, 2 * Math.PI); ctx.stroke(); });
+      schrift('Ecke', c1[0], c1[1] + 20, FARBE.oliv, false, W); schrift('Ecke', c2[0], c2[1] + 20, FARBE.oliv, false, W);
+    }
+    ctx.fillStyle = FARBE.achse; ctx.beginPath(); ctx.arc(px, py, 4, 0, 2 * Math.PI); ctx.fill();
+    schrift('P', px, py - 14, FARBE.achse, false, W);
+    schrift('Keilwinkel ' + o.winkel + '°', cx + 76, y0 + hK - 6, FARBE.achse, false, W);
+    if (o.holz) schrift('Holz', 44, y0 + hK * 0.3 + 16, '#6d5433', false, W);
+  }
+
+  // ---- Oberflaeche -----------------------------------------------------------
+  function zeigeAufgabe() {
+    var frei = st.nr === 'frei';
+    Array.prototype.forEach.call($('wahl').querySelectorAll('button'), function (b) { b.classList.toggle('akt', b.dataset.nr === st.nr); });
+    $('rechts').style.display = frei ? 'none' : '';
+    $('zwei').classList.toggle('solo', frei);
+    $('keil_leiste').classList.toggle('an', st.nr === '1');
+    $('frei_leiste').classList.toggle('an', frei);
+    $('werte').classList.toggle('an', frei);
+    $('k_a').classList.toggle('akt', st.keil === 'A'); $('k_b').classList.toggle('akt', st.keil === 'B');
+    $('lead').innerHTML = frei
+      ? 'Stelle einen Keilwinkel ein. Sage vorher, ob die Flankenkraft größer oder kleiner wird. Prüfe deine Vorhersage mit dem Häkchen „Zerlegung zeigen“.'
+      : 'Wähle die Aufgabe, bei der du Hilfe brauchst. Öffne die Hilfen der Reihe nach und nur so viele, wie du brauchst. Zeichne und rechne auf dem Arbeitsblatt. Prüfe danach deine Werte.';
+    if (frei) { $('legende').textContent = 'Der Hammer drückt mit der Kraft F auf den Keil. Die Reibung sei vernachlässigt.'; werte(); zeichne(); return; }
+    var A = Kern.AUFGABEN[st.nr];
+    $('kopf').textContent = 'Aufgabe ' + st.nr; $('titel').textContent = A.titel; $('legende').textContent = A.text;
+    var html = '';
+    for (var i = 0; i < st.hilfen; i++) html += '<div class="hilfe"><span class="t">Hilfe ' + (i + 1) + '</span>' + A.hilfen[i] + '</div>';
+    $('hilfen').innerHTML = html;
+    var m = $('mehr'); m.disabled = st.hilfen >= A.hilfen.length;
+    m.textContent = m.disabled ? 'Alle Hilfen sind offen' : 'Hilfe ' + (st.hilfen + 1) + ' öffnen';
+    zeichne();
+  }
+  function baueProbe() {
+    if (st.nr === 'frei') return;
+    var html = '';
+    Kern.AUFGABEN[st.nr].pruef.forEach(function (p) {
+      html += '<div class="z"><span>' + p.vor + '</span>';
+      if (p.art === 'wahl') {
+        html += '<select id="' + p.id + '"><option value="">bitte wählen</option>';
+        p.optionen.forEach(function (o) { html += '<option>' + o + '</option>'; });
+        html += '</select>';
+      } else html += '<input type="text" inputmode="decimal" id="' + p.id + '" autocomplete="off"><span>' + p.nach + '</span>';
+      html += '</div><div class="fb" id="fb_' + p.id + '"></div>';
+    });
+    $('pruef_inhalt').innerHTML = html;
+  }
+  function pruefen() {
+    Kern.AUFGABEN[st.nr].pruef.forEach(function (p) {
+      var el = $(p.id), fb = $('fb_' + p.id);
+      if (el.value === '') { fb.textContent = ''; fb.className = 'fb'; return; }
+      var r = Kern.pruefe(p, el.value);
+      fb.textContent = r.text; fb.className = 'fb ' + (r.ok ? 'ok' : 'nein');
+    });
+  }
+  function werte() {
+    $('t_w').textContent = st.winkel + '°'; $('t_f').textContent = st.F + ' N';
+    var t = 'Keilwinkel ' + st.winkel + '°, F = ' + st.F + ' N';
+    if (st.zeige) t += ', <span class="erg">F<sub>1</sub> = F<sub>2</sub> = ' + Math.round(Kern.flanke(st.F, st.winkel)) + ' N</span>';
+    $('werte').innerHTML = t;
+  }
+  function setAufgabe(nr) { st.nr = String(nr); st.hilfen = 0; baueProbe(); zeigeAufgabe(); }
+
+  $('wahl').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setAufgabe(b.dataset.nr); });
+  $('mehr').addEventListener('click', function () { st.hilfen++; zeigeAufgabe(); });
+  $('pruefen').addEventListener('click', pruefen);
+  $('k_a').addEventListener('click', function () { st.keil = 'A'; zeigeAufgabe(); });
+  $('k_b').addEventListener('click', function () { st.keil = 'B'; zeigeAufgabe(); });
+  $('r_w').addEventListener('input', function () { st.winkel = +this.value; werte(); zeichne(); });
+  $('r_f').addEventListener('input', function () { st.F = +this.value; werte(); zeichne(); });
+  $('zeige').addEventListener('change', function () { st.zeige = this.checked; werte(); zeichne(); });
+  window.addEventListener('resize', zeichne);
+
+  // URL-Parameter fuer Screenshots
+  var q = new URLSearchParams(location.search);
+  if (q.get('k') === 'B') st.keil = 'B';
+  if (q.get('w')) { st.winkel = Math.max(25, Math.min(90, +q.get('w'))); $('r_w').value = st.winkel; }
+  if (q.get('z')) { st.zeige = true; $('zeige').checked = true; }
+  setAufgabe(q.get('a') || '1');
+  if (q.get('h')) { st.hilfen = Math.min(3, +q.get('h')); zeigeAufgabe(); }
+})();
+</script>
+</body>
+</html>
