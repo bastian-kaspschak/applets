@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#35638A">
+<title>Klausur-Sprint</title>
+<!--
+  Klausur-Sprint: Uebungs-Applet fuer IFK1 M zur Vorbereitung auf die 2. Klausur (18.12.2026).
+  Eine Datei, kein Internet noetig; es wird nichts gesendet, Rekord und Einstellungen bleiben
+  im Browser (localStorage).
+
+  Spielidee wie bei den anderen Sprints: Zeit laeuft ab, zufaellige Aufgaben, jede richtige
+  Antwort zaehlt. Die Aufgaben folgen der Kann-Liste vom 11.12.2026, eine Aufgabenart je Zeile
+  (KANN 1 bis 12), in vier Bloecken, die als Themen abwaehlbar sind:
+    Groessen      1 Groesse, Zahlenwert, Einheit nennen · 2 fehlende Einheit erkennen
+    Geld          3 Preis, Erloes, Kosten, Gewinn · 4 Erloes und Gewinn berechnen
+    Zuordnungen   5 Je-desto-Saetze · 6 proportional oder antiproportional · 7 Tabelle fortsetzen
+    Dreisatz      8 Tabelle anlegen (Kaertchen in die Felder) · 9 proportionaler Dreisatz ·
+                  10 antiproportionaler Dreisatz (auch: Anzahl gesucht) · 11 Antwortsatz mit
+                  Zahl und Einheit · 12 Fehler finden
+
+  Aufgaben mit mehreren Schritten (a.schritte) geben 2 oder 3 Punkte. Alle Zahlen sind ganze
+  Zahlen und ohne Taschenrechner zu rechnen. Die Zahlen und Kontexte der Klausur vom 18.12.2026
+  sind gesperrt (PAARE_GESPERRT im Kern, Wortliste im Test) und kommen in keiner Aufgabe vor.
+
+  Falsche Antworten: typische Fehlerbilder (antiproportional wie proportional gerechnet, plus
+  statt mal, Groesse und Einheit vertauscht) werden erkannt und benannt; die Eingabe bleibt zum
+  Verbessern stehen, "Loesung zeigen" gibt Loesung und Rechenweg (dann keine Punkte).
+
+  Der Kern (script id "kern") ist DOM-frei und laeuft im Test test-klausur-sprint.mjs in node:vm.
+-->
+<style>
+  :root {
+    --rot: #B01A15; --stahl: #35638A; --oliv: #71803C; --corten: #C87A3A; --grau: #B5B5B5;
+    --text: #222; --hell: #f5f5f2; --gruen: #3d8a4a; --hellblau: #eaf0f4; --gelb: #fff3c4;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--text);
+         background: #fff; line-height: 1.35; overscroll-behavior: none; }
+  #app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; max-width: 640px; margin: 0 auto; }
+  @media (min-width: 680px) { #app { border-left: 1px solid #e5e5e5; border-right: 1px solid #e5e5e5; } }
+  section { flex: 1; display: flex; flex-direction: column; }
+  [hidden] { display: none !important; }
+  button { font: inherit; cursor: pointer; color: var(--text); }
+
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: 13px; }
+  header .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  footer { font-size: 11px; color: #777; padding: 8px 18px 12px; }
+
+  .inhalt { padding: 14px 18px 24px; }
+  h1 { font-size: 26px; margin: 6px 0 2px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  h2 { font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: #777; margin: 18px 0 8px; }
+  p.lead { margin: 10px 0 12px; font-size: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 2px solid var(--stahl); color: var(--stahl); background: #fff; padding: 8px 14px; border-radius: 999px; font-size: 16px; min-height: 44px; }
+  .chip.an { background: var(--stahl); color: #fff; }
+  .gross { display: block; width: 100%; font-size: 22px; font-weight: 700; padding: 16px; margin-top: 20px; background: var(--rot); color: #fff; border: none; border-radius: 14px; }
+  .gross:active { transform: scale(.98); }
+  .zweit { display: block; width: 100%; font-size: 18px; font-weight: 600; padding: 12px; margin-top: 10px; background: #fff; color: var(--stahl); border: 2px solid var(--stahl); border-radius: 14px; }
+  .rekord { margin-top: 12px; font-size: 15px; color: #555; }
+  .rekord b { color: var(--rot); font-size: 18px; }
+  ol.schritte { margin: 4px 0 0 20px; padding: 0; font-size: 15px; }
+  ol.schritte li { margin: 4px 0; }
+  .klein { font-size: 13px; color: #777; }
+
+  .leiste { height: 8px; background: #e5e5e5; }
+  .leiste > div { height: 100%; background: var(--stahl); width: 100%; }
+  .leiste.knapp > div { background: var(--rot); }
+  .kopf { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px 0; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .kopf .zeit { font-weight: 700; font-size: 22px; }
+  .kopf .knapp { color: var(--rot); }
+  .kopf .punkte { position: relative; }
+  .kopf .punkte b { color: var(--gruen); font-size: 20px; }
+  .kopf .punkte .f { color: var(--rot); margin-left: 10px; }
+  .kopf .beenden { font-size: 14px; border: 1px solid var(--grau); background: #fff; border-radius: 8px; padding: 4px 10px; margin-left: 10px; min-height: 32px; }
+  .plus { position: absolute; right: 0; top: -4px; color: var(--gruen); font-weight: 700; font-size: 20px; animation: hoch .7s ease-out forwards; pointer-events: none; }
+  @keyframes hoch { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-28px); } }
+  .typ { padding: 10px 16px 0; font-size: 12px; color: #777; letter-spacing: .05em; text-transform: uppercase; }
+  .frage { padding: 4px 16px 0; font-size: 18px; line-height: 1.4; }
+  .frage b { color: var(--stahl); }
+  .frage .auftrag { display: block; margin-top: 6px; font-weight: 600; }
+  .frage .satz { display: block; margin-top: 6px; font-size: 20px; }
+  .frage .lk { display: inline-block; width: 3.2em; border-bottom: 2px solid var(--rot); height: 1em; vertical-align: baseline; }
+  .bild { padding: 8px 16px 0; }
+  table.ds { border-collapse: collapse; margin: 0 auto; font-size: 18px; font-variant-numeric: tabular-nums; }
+  table.ds th, table.ds td { border: 1.5px solid #222; padding: 6px 14px; text-align: center; min-width: 4.6em; height: 2.1em; }
+  table.ds th { background: var(--hell); font-size: 15px; }
+  table.ds td.op, table.ds th.op { border: none; background: none; min-width: 3.2em; padding: 0 6px; font-size: 14px; color: var(--stahl); white-space: nowrap; }
+  table.ds .aktiv { background: var(--gelb); color: var(--rot); font-weight: 700; box-shadow: inset 0 0 0 2px var(--corten); }
+  table.ds .such { color: var(--rot); font-weight: 700; }
+  .melden { min-height: 34px; padding: 6px 16px; text-align: center; font-weight: 700; font-size: 16px; line-height: 1.3; margin-top: auto; }
+  .melden.ok { color: var(--gruen); }
+  .melden.nein { color: var(--rot); }
+  .melden.fast { color: var(--corten); }
+  .melden .weg { display: block; font-weight: 400; color: #555; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .antwort { padding: 4px 12px 14px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+
+  .zahlzeile { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .zahlzeile input { flex: 1; min-width: 0; font: inherit; font-size: 24px; padding: 8px 10px; border: none; border-bottom: 2px solid var(--rot); background: var(--hell); border-radius: 8px 8px 0 0; outline: none; text-align: right; font-variant-numeric: tabular-nums; }
+  .zahlzeile input:focus { background: #fff8e8; }
+  .zahlzeile .einheit { font-size: 20px; min-width: 2.2em; color: #555; }
+  .keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .keypad button { min-height: 46px; font-size: 22px; border: 1px solid var(--grau); border-radius: 10px; background: var(--hell); }
+  .keypad button:active { background: var(--hellblau); }
+  .keypad button.op { background: #fff; color: var(--stahl); border-color: var(--stahl); }
+  .keypad button.ok { grid-row: span 2; background: var(--stahl); color: #fff; border-color: var(--stahl); font-weight: 700; font-size: 19px; }
+  .keypad button.null { grid-column: span 3; }
+  .wahl { display: grid; gap: 8px; grid-template-columns: 1fr; }
+  .wahl.zwei { grid-template-columns: 1fr 1fr; }
+  .wahl.kacheln { grid-template-columns: repeat(3, 1fr); }
+  .wahl button { min-height: 52px; font-size: 18px; border: 2px solid var(--stahl); border-radius: 12px; background: #fff; color: var(--stahl); padding: 6px 8px; }
+  .wahl button.an { background: var(--stahl); color: #fff; }
+  .knoepfe { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+  .knoepfe button { min-height: 50px; font-size: 19px; border-radius: 10px; border: 2px solid var(--stahl); background: var(--stahl); color: #fff; font-weight: 700; }
+  .nebenzeile { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; min-height: 32px; }
+  .nebenzeile button { background: none; border: none; color: #777; font-size: 14px; text-decoration: underline; padding: 6px 4px; min-height: 32px; }
+  .nebenzeile button.loesung { color: var(--corten); }
+
+  .ergebnis { text-align: center; padding: 10px 0 4px; }
+  .ergebnis .gross-zahl { font-size: 72px; font-weight: 700; color: var(--rot); line-height: 1; }
+  .ergebnis .neu { color: var(--gruen); font-weight: 700; font-size: 18px; }
+  .fehlerliste { border: 1px solid var(--grau); background: var(--hell); padding: 8px 12px; margin-top: 6px; font-size: 15px; }
+  .fehlerliste div { padding: 6px 0; border-bottom: 1px solid #e3e3e3; display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+  .fehlerliste div:last-child { border-bottom: none; }
+  .fehlerliste .l { color: var(--gruen); font-weight: 600; text-align: right; }
+  .fehlerliste .f { color: var(--rot); font-weight: 600; }
+  .teilbild { margin-top: 10px; text-align: center; }
+  .teilbild img { max-width: 60%; border: 1px solid var(--grau); }
+  textarea.kopie { width: 100%; font: inherit; font-size: 14px; margin-top: 8px; height: 70px; }
+  @media (max-height: 640px) { .frage { font-size: 16px; } .frage .satz { font-size: 18px; } .keypad button { min-height: 40px; font-size: 20px; } table.ds { font-size: 16px; } table.ds th, table.ds td { height: 1.8em; padding: 3px 10px; } .wahl button { min-height: 44px; font-size: 17px; } }
+  @media (max-height: 460px) and (orientation: landscape) {
+    .fb { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: start; padding-right: 16px; }
+    .bild { padding: 4px 0 0; } .frage { font-size: 15px; }
+    .keypad button, .wahl button { min-height: 34px; font-size: 17px; } .zahlzeile input { font-size: 20px; padding: 4px 8px; } .melden { min-height: 24px; padding: 2px 16px; }
+  }
+  @media (max-width: 380px) { .frage { font-size: 17px; } table.ds th, table.ds td { padding: 5px 8px; min-width: 4em; } table.ds td.op, table.ds th.op { min-width: 2.6em; padding: 0 3px; font-size: 13px; } }
+</style>
+</head>
+<body>
+<div id="app">
+
+<section id="start">
+  <header>
+    <div><span class="k">Fach</span>Mathematik (Kaspschak)</div>
+    <div><span class="k">Kurs</span>IFK1 M</div>
+    <div><span class="k">Thema</span>Vorbereitung auf die 2. Klausur</div>
+  </header>
+  <div class="inhalt">
+    <h1>Klausur-Sprint</h1>
+    <p class="lead">Die Zeit läuft. Löse so viele Aufgaben wie möglich. Die Aufgaben sind wie in der
+      Kann-Liste: Größen, Geld, Zuordnungen und Dreisatz. Jede richtige Antwort gibt Punkte.</p>
+
+    <h2>Zeit</h2>
+    <div class="chips" id="zeitChips">
+      <button class="chip" data-s="180">3 Minuten</button>
+      <button class="chip an" data-s="300">5 Minuten</button>
+      <button class="chip" data-s="600">10 Minuten</button>
+      <button class="chip" data-s="0">Ohne Zeit</button>
+    </div>
+
+    <h2>Aufgaben</h2>
+    <div class="chips" id="themaChips">
+      <button class="chip an" data-t="groessen">Größen</button>
+      <button class="chip an" data-t="geld">Preis, Erlös, Kosten, Gewinn</button>
+      <button class="chip an" data-t="zuordnungen">Zuordnungen</button>
+      <button class="chip an" data-t="dreisatz">Dreisatz</button>
+    </div>
+
+    <button class="gross" id="startKnopf">Start</button>
+    <div class="rekord" id="rekordStart"></div>
+
+    <h2>So geht es</h2>
+    <ol class="schritte">
+      <li>Lies die Aufgabe. Tippe auf die Antwort oder tippe die Zahl ein.</li>
+      <li>Ist die Antwort falsch, bekommst du einen Tipp. Du kannst es noch einmal versuchen.</li>
+      <li>„Lösung zeigen“ zeigt die Lösung. Dann gibt es keine Punkte.</li>
+      <li>Große Aufgaben haben mehrere Schritte und geben 2 oder 3 Punkte.</li>
+      <li>Du rechnest im Kopf oder auf Papier. Benutze keinen Taschenrechner, wie in der Klausur.</li>
+    </ol>
+    <div class="chips" style="margin-top:14px">
+      <button class="chip an" id="soundChip">🔔 Ton an</button>
+    </div>
+  </div>
+  <footer>Kaspschak · IFK1 M · Klausur-Sprint</footer>
+</section>
+
+<section id="spiel" hidden>
+  <div class="leiste" id="leiste"><div></div></div>
+  <div class="kopf">
+    <div><span class="zeit" id="zeit">5:00</span><button class="beenden" id="beenden" hidden>Beenden</button></div>
+    <div class="punkte"><b id="pRichtig">0</b> Punkte <span class="f">✕ <span id="pFalsch">0</span></span></div>
+  </div>
+  <div class="typ" id="typ"></div>
+  <div class="fb">
+    <div class="frage" id="frage"></div>
+    <div class="bild" id="bild"></div>
+  </div>
+  <div class="melden" id="melden"></div>
+  <div class="antwort" id="antwort"></div>
+</section>
+
+<section id="ende" hidden>
+  <div class="inhalt">
+    <div class="ergebnis">
+      <div class="gross-zahl" id="eRichtig">0</div>
+      <div id="eText">Punkte in 5 Minuten</div>
+      <div id="eFalsch" class="klein"></div>
+      <div id="eNeu" class="neu"></div>
+      <div class="rekord" id="rekordEnde"></div>
+    </div>
+    <button class="gross" id="nochmal">Noch mal</button>
+    <button class="zweit" id="teilen">Rekord teilen</button>
+    <button class="zweit" id="zurueck">Zum Start</button>
+    <div id="teilFallback" hidden></div>
+    <h2>Deine Blöcke</h2>
+    <div class="fehlerliste" id="blockliste"></div>
+    <h2 id="fehlerTitel">Das übst du noch</h2>
+    <div class="fehlerliste" id="fehlerliste"></div>
+  </div>
+  <footer>Kaspschak · IFK1 M · Klausur-Sprint</footer>
+</section>
+
+</div>
+<canvas id="karte" hidden></canvas>
+
+<script id="kern">
+'use strict';
+// ======================= Kern (ohne DOM): Aufgaben und Prüfung =======================
+const THEMEN = ['groessen', 'geld', 'zuordnungen', 'dreisatz'];
+const THEMANAME = { groessen: 'Größen', geld: 'Preis, Erlös, Kosten, Gewinn', zuordnungen: 'Zuordnungen', dreisatz: 'Dreisatz' };
+// Die zwölf Zeilen der Kann-Liste vom 11.12.2026
+const KANN = {
+  1: 'Größe, Zahlenwert, Einheit', 2: 'Fehlt die Einheit?', 3: 'Preis, Erlös, Kosten, Gewinn', 4: 'Erlös und Gewinn berechnen',
+  5: 'Je-desto-Satz', 6: 'Proportional oder antiproportional', 7: 'Tabelle fortsetzen',
+  8: 'Tabelle für den Dreisatz', 9: 'Proportionaler Dreisatz', 10: 'Antiproportionaler Dreisatz', 11: 'Antwortsatz', 12: 'Fehler finden'
+};
+// Gesperrt: Zahlenpaare der Klausur vom 18.12.2026 (Anzahl|Wert), aus Dreisatz, Tabellen, Erlös
+const PAARE_GESPERRT = new Set(['5|15', '4|12', '4|28', '2|60', '6|20', '2|40', '2|3', '4|6', '8|12', '1|40', '2|20', '4|10', '2|8', '4|16', '2|12', '40|2']);
+const gesperrt = (n, v) => PAARE_GESPERRT.has(n + '|' + v);
+
+let zufall = Math.random;
+const zi = (a, b) => a + Math.floor(zufall() * (b - a + 1));
+const wahl = arr => arr[zi(0, arr.length - 1)];
+function mische(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = zi(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const ggt = (a, b) => b ? ggt(b, a % b) : a;
+const kgv = (a, b) => a * b / ggt(a, b);
+function zahlLesen(s) {
+  if (s === null || s === undefined) return null;
+  s = String(s).trim().toLowerCase().replace(/\s*(€|euro|min|minuten|personen)\s*$/, '').replace(/\s/g, '').replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(s)) return null;
+  return Number(s);
+}
+const PA = ['proportional', 'antiproportional'];
+
+// ---------- Tabelle (HTML als Text) ----------
+// t: { kl, kr, z: [[l, r], …], opL: [..], opR: [..], aktiv: 'kl' | 'kr' | 'l0' | 'r1' … }
+// '' = leeres Feld, '?' = gesuchtes Feld; das aktive Feld ist gelb.
+function tab(t) {
+  const ops = !!(t.opL || t.opR);
+  const kl = k => (k === t.aktiv ? ' class="aktiv"' : '');
+  const zelle = (v, k) => `<td${k === t.aktiv ? ' class="aktiv"' : v === '?' ? ' class="such"' : ''}>${v === '' ? (k === t.aktiv ? '?' : '&nbsp;') : v}</td>`;
+  const op = (arr, i) => ops ? `<td class="op">${arr && arr[i] ? arr[i] : ''}</td>` : '';
+  let h = `<table class="ds"><tr>${ops ? '<th class="op"></th>' : ''}<th${kl('kl')}>${t.kl === '' ? '&nbsp;' : t.kl}</th><th${kl('kr')}>${t.kr === '' ? '&nbsp;' : t.kr}</th>${ops ? '<th class="op"></th>' : ''}</tr>`;
+  t.z.forEach((z, i) => { h += `<tr>${op(t.opL, i)}${zelle(z[0], 'l' + i)}${zelle(z[1], 'r' + i)}${op(t.opR, i)}</tr>`; });
+  return h + '</table>';
+}
+
+// ---------- Größen (Kann 1 und 2) ----------
+const ANGABEN = [
+  { t: '250 ml Milch', g: 'Volumen', z: '250', e: 'Milliliter', k: 'ml', d: 'Milch' },
+  { t: '150 ml Öl', g: 'Volumen', z: '150', e: 'Milliliter', k: 'ml', d: 'Öl' },
+  { t: '400 g Käse', g: 'Masse', z: '400', e: 'Gramm', k: 'g', d: 'Käse' },
+  { t: '125 g Nüsse', g: 'Masse', z: '125', e: 'Gramm', k: 'g', d: 'Nüsse' },
+  { t: '2 kg Äpfel', g: 'Masse', z: '2', e: 'Kilogramm', k: 'kg', d: 'Äpfel' },
+  { t: '5 kg Kartoffeln', g: 'Masse', z: '5', e: 'Kilogramm', k: 'kg', d: 'Kartoffeln' },
+  { t: '80 cm Stoff', g: 'Länge', z: '80', e: 'Zentimeter', k: 'cm', d: 'Stoff' },
+  { t: '30 cm Papier', g: 'Länge', z: '30', e: 'Zentimeter', k: 'cm', d: 'Papier' },
+  { t: '90 min Unterricht', g: 'Zeit', z: '90', e: 'Minuten', k: 'min', d: 'Unterricht' },
+  { t: '20 min Backzeit', g: 'Zeit', z: '20', e: 'Minuten', k: 'min', d: 'Backzeit' },
+  { t: '6 Äpfel', g: 'Anzahl', z: '6', e: 'Stück', k: '', d: 'Äpfel' },
+  { t: '24 Waffeln', g: 'Anzahl', z: '24', e: 'Stück', k: '', d: 'Waffeln' },
+  { t: '8 Stühle', g: 'Anzahl', z: '8', e: 'Stück', k: '', d: 'Stühle' }
+];
+const GROESSEN = ['Masse', 'Volumen', 'Länge', 'Zeit', 'Anzahl'];
+const EINHEITEN = ['Gramm', 'Kilogramm', 'Milliliter', 'Zentimeter', 'Minuten', 'Stück'];
+function gGroesse() {
+  const x = wahl(ANGABEN), art = wahl(['g', 'g', 'e', 'e', 'z']);
+  const wieEinheit = x.k ? `Die Einheit steht hinter der Zahl: ${x.k}.` : `Hier wird gezählt: ${x.z} Stück.`;
+  let s;
+  if (art === 'g') {
+    const andere = mische(GROESSEN.filter(g => g !== x.g)).slice(0, 2);
+    s = { frage: `<span class="satz"><b>${x.t}</b></span><span class="auftrag">Gib die Größe an.</span>`, optionen: mische([x.g, x.e, ...andere]), loesung: x.g,
+      falsch: [{ wert: x.e, hinweis: `${x.e} ist die Einheit. Gesucht ist die Größe.` }],
+      hinweisFalsch: x.k ? `Sieh auf die Einheit: ${x.k}. Was misst man in ${x.e}?` : 'Hier wird gezählt. Wie heißt die Größe?',
+      weg: `${x.t}: Größe ${x.g}, Zahlenwert ${x.z}, Einheit ${x.e}.` };
+  } else if (art === 'e') {
+    const andere = mische(EINHEITEN.filter(e => e !== x.e)).slice(0, 2);
+    s = { frage: `<span class="satz"><b>${x.t}</b></span><span class="auftrag">Gib die Einheit an.</span>`, optionen: mische([x.e, x.g, ...andere]), loesung: x.e,
+      falsch: [{ wert: x.g, hinweis: `${x.g} ist die Größe. Gesucht ist die Einheit.` }],
+      hinweisFalsch: wieEinheit, weg: `${x.t}: Größe ${x.g}, Zahlenwert ${x.z}, Einheit ${x.e}.` };
+  } else {
+    s = { frage: `<span class="satz"><b>${x.t}</b></span><span class="auftrag">Gib den Zahlenwert an.</span>`, optionen: mische([x.z, x.e, x.d, x.g]), loesung: x.z,
+      falsch: [{ wert: x.e, hinweis: `${x.e} ist die Einheit. Der Zahlenwert ist die Zahl.` }, { wert: x.g, hinweis: `${x.g} ist die Größe. Der Zahlenwert ist die Zahl.` }],
+      hinweisFalsch: 'Der Zahlenwert ist die Zahl.', weg: `${x.t}: Größe ${x.g}, Zahlenwert ${x.z}, Einheit ${x.e}.` };
+  }
+  s.eingabe = 'wahl'; s.layout = 'zwei';
+  const name = { g: 'Größe', e: 'Einheit', z: 'Zahlenwert' }[art];
+  return { typ: 'groesse', kann: 1, thema: 'groessen', punkte: 1, id: `groesse|${art}|${x.t}`, kurz: `${x.t}: ${name}?`, loesungText: s.loesung, schritte: [s] };
+}
+const SAETZE = [
+  { vor: 'Nimm', z: '300', k: 'g', e: 'Gramm', nach: 'Mehl', g: 'Masse', tipp: 'Mehl wiegt man.' },
+  { vor: 'Nimm', z: '250', k: 'g', e: 'Gramm', nach: 'Käse', g: 'Masse', tipp: 'Käse wiegt man.' },
+  { vor: 'Nimm', z: '100', k: 'ml', e: 'Milliliter', nach: 'Milch', g: 'Volumen', tipp: 'Milch misst man mit dem Messbecher.' },
+  { vor: 'Nimm', z: '150', k: 'ml', e: 'Milliliter', nach: 'Saft', g: 'Volumen', tipp: 'Saft misst man mit dem Messbecher.' },
+  { vor: 'Schneide', z: '50', k: 'cm', e: 'Zentimeter', nach: 'Papier ab', g: 'Länge', tipp: 'Papier misst man mit dem Lineal.' },
+  { vor: 'Der Tisch ist', z: '80', k: 'cm', e: 'Zentimeter', nach: 'lang', g: 'Länge', tipp: 'Den Tisch misst man mit dem Maßband.' },
+  { vor: 'Die Pause dauert', z: '20', k: 'min', e: 'Minuten', nach: '', g: 'Zeit', tipp: 'Die Pause misst man mit der Uhr.' },
+  { vor: 'Backe die Waffel', z: '3', k: 'min', e: 'Minuten', nach: '', g: 'Zeit', tipp: 'Die Backzeit misst man mit der Uhr.' }
+];
+const satzAus = (...teile) => teile.filter(x => x !== '').join(' ') + '.';
+function gEinheitFehlt() {
+  const x = wahl(SAETZE), r = zufall(), art = r < 0.55 ? 'e' : r < 0.75 ? 'z' : 'n';
+  const ganz = satzAus(x.vor, x.z, x.k, x.nach);
+  const satz = art === 'e' ? satzAus(x.vor, x.z, x.nach) : art === 'z' ? satzAus(x.vor, x.e, x.nach) : ganz;
+  const loesung = { e: 'die Einheit', z: 'der Zahlenwert', n: 'Es fehlt nichts' }[art];
+  const s = { eingabe: 'wahl', layout: 'liste', frage: `<span class="satz">„${satz}“</span><span class="auftrag">Gib an, was fehlt.</span>`,
+    optionen: ['die Einheit', 'der Zahlenwert', 'Es fehlt nichts'], loesung, falsch: [],
+    hinweisFalsch: 'Suche zuerst die Zahl. Suche dann die Einheit hinter der Zahl.',
+    weg: art === 'n' ? `Zahlenwert ${x.z} und Einheit ${x.k} stehen da.` : `Richtig heißt der Satz: „${ganz}“` };
+  return { typ: 'fehlt', kann: 2, thema: 'groessen', punkte: 1, id: `fehlt|${art}|${ganz}`, kurz: `„${satz}“ Was fehlt?`, loesungText: loesung, schritte: [s] };
+}
+function gEinheitWahl() {
+  const x = wahl(SAETZE), satz = satzAus(x.vor, x.z, '▢', x.nach);
+  const s = { eingabe: 'wahl', layout: 'zwei', frage: `<span class="satz">„${satz}“</span><span class="auftrag">Wähle die richtige Einheit.</span>`,
+    optionen: ['g', 'ml', 'cm', 'min'], loesung: x.k, falsch: [],
+    hinweisFalsch: `${x.tipp} Die Größe ist die ${x.g}.`, weg: `„${satzAus(x.vor, x.z, x.k, x.nach)}“ Größe: ${x.g}.` };
+  return { typ: 'einheit', kann: 2, thema: 'groessen', punkte: 1, id: `einheit|${satz}`, kurz: `„${satz}“ Einheit?`, loesungText: x.k, schritte: [s] };
+}
+
+// ---------- Preis, Erlös, Kosten, Gewinn (Kann 3 und 4) ----------
+const WOERTER = ['Preis', 'Erlös', 'Kosten', 'Gewinn'];
+const ERKLAERT = {
+  Preis: 'Der Preis ist das Geld für ein Stück.', 'Erlös': 'Der Erlös ist das Geld für alle Stücke zusammen: Anzahl mal Preis.',
+  Kosten: 'Die Kosten sind das Geld, das wir bezahlen.', Gewinn: 'Der Gewinn ist Erlös minus Kosten.'
+};
+const WORTSAETZE = [
+  ['Das Geld, das ein Kunde für ein Stück Kuchen bezahlt, ist der', 'Preis'],
+  ['Ein Glas Saft kostet 2 €. Die 2 € sind der', 'Preis'],
+  ['Das Geld, das wir für alle Stücke Kuchen bekommen, ist der', 'Erlös'],
+  ['Wir verkaufen 10 Waffeln für je 2 €. Wir bekommen 20 €. Die 20 € sind der', 'Erlös'],
+  ['Anzahl mal Preis ist der', 'Erlös'],
+  ['Das Geld, das wir für die Zutaten bezahlen, sind die', 'Kosten'],
+  ['Wir kaufen Mehl und Milch für 9 €. Die 9 € sind die', 'Kosten'],
+  ['Erlös minus Kosten ist der', 'Gewinn'],
+  ['Der Erlös ist 50 €. Die Kosten sind 20 €. Die 30 € sind der', 'Gewinn']
+];
+function gWort() {
+  const [satz, wort] = wahl(WORTSAETZE);
+  const s = { eingabe: 'wahl', layout: 'zwei', frage: `<span class="satz">${satz} <i class="lk"></i>.</span><span class="auftrag">Ergänze das Wort.</span>`,
+    optionen: WOERTER.slice(), loesung: wort, falsch: WOERTER.filter(w => w !== wort).map(w => ({ wert: w, hinweis: ERKLAERT[w] })),
+    hinweisFalsch: ERKLAERT[wort], weg: ERKLAERT[wort] };
+  return { typ: 'wort', kann: 3, thema: 'geld', punkte: 1, id: `wort|${satz}`, kurz: `${satz} …`, loesungText: wort, schritte: [s] };
+}
+const WAREN = [
+  { pl: 'Stück Kuchen', ein: 'ein Stück' }, { pl: 'Waffeln', ein: 'eine Waffel' }, { pl: 'Becher Kakao', ein: 'einen Becher' },
+  { pl: 'Crêpes', ein: 'einen Crêpe' }, { pl: 'Tüten Popcorn', ein: 'eine Tüte' }, { pl: 'Gläser Saft', ein: 'ein Glas' }
+];
+function neuErloes() {
+  for (let i = 0; i < 200; i++) {
+    const n = wahl([10, 12, 15, 20, 25, 30, 50, 60]), p = zi(2, 5), E = n * p;
+    const K = wahl([10, 15, 20, 25, 30, 35, 40, 45, 50, 60]);
+    if (K >= E || gesperrt(n, p)) continue;
+    return { n, p, E, K, G: E - K, w: wahl(WAREN) };
+  }
+  return { n: 30, p: 3, E: 90, K: 40, G: 50, w: WAREN[0] };
+}
+function gErloes() {
+  const x = neuErloes();
+  const text = `Eine Klasse verkauft <b>${x.n} ${x.w.pl}</b>. Der Preis für ${x.w.ein} ist <b>${x.p} €</b>. Die Zutaten kosten <b>${x.K} €</b>.`;
+  const s1 = { eingabe: 'zahl', einheit: '€', frage: `${text}<span class="auftrag">Berechne den Erlös.</span>`, loesung: x.E,
+    falsch: [{ wert: x.n + x.p, hinweis: 'Du hast plus gerechnet. Erlös ist Anzahl mal Preis.' }, { wert: x.K, hinweis: 'Das sind die Kosten. Erlös ist Anzahl mal Preis.' },
+      { wert: x.G, hinweis: 'Das ist schon der Gewinn. Gesucht ist zuerst der Erlös.' }],
+    hinweisFalsch: `Erlös ist Anzahl mal Preis: ${x.n} mal ${x.p} €.`, weg: `${x.n} · ${x.p} € = ${x.E} €. Der Erlös ist ${x.E} €.` };
+  const s2 = { eingabe: 'zahl', einheit: '€', frage: `${text} Der Erlös ist <b>${x.E} €</b>.<span class="auftrag">Berechne den Gewinn.</span>`, loesung: x.G,
+    falsch: [{ wert: x.E + x.K, hinweis: 'Du hast plus gerechnet. Gewinn ist Erlös minus Kosten.' }, { wert: x.E, hinweis: 'Das ist der Erlös. Ziehe die Kosten ab.' },
+      { wert: x.K, hinweis: 'Das sind die Kosten. Gewinn ist Erlös minus Kosten.' }],
+    hinweisFalsch: `Gewinn ist Erlös minus Kosten: ${x.E} € minus ${x.K} €.`, weg: `${x.E} € − ${x.K} € = ${x.G} €. Der Gewinn ist ${x.G} €.` };
+  return { typ: 'erloes', kann: 4, thema: 'geld', punkte: 2, id: `erloes|${x.n}|${x.p}|${x.K}`, kurz: `${x.n} ${x.w.pl}, Preis ${x.p} €, Kosten ${x.K} €`,
+    loesungText: `Erlös ${x.E} €, Gewinn ${x.G} €`, weg: `${x.n} · ${x.p} € = ${x.E} €. ${x.E} € − ${x.K} € = ${x.G} €.`, schritte: [s1, s2], daten: x };
+}
+
+// ---------- Zuordnungen (Kann 5, 6, 7) ----------
+const JD_PROP = [['Flaschen Saft wir kaufen', 'Kosten haben wir'], ['Brote wir kaufen', 'Kosten haben wir'], ['Kilogramm Äpfel wir kaufen', 'Kosten haben wir'],
+  ['Waffeln wir verkaufen', 'Geld bekommen wir'], ['Stunden wir arbeiten', 'Geld bekommen wir']];
+const JD_ANTI = [['Personen helfen', 'Zeit brauchen sie'], ['Waffeleisen wir haben', 'Backzeit brauchen wir'], ['Pumpen arbeiten', 'Zeit brauchen sie'], ['Maler arbeiten', 'Zeit brauchen sie']];
+function jeDesto() {
+  const p = zufall() < 0.5, [a, b] = wahl(p ? JD_PROP : JD_ANTI), erst = wahl(['mehr', 'weniger']);
+  const zweit = p ? erst : (erst === 'mehr' ? 'weniger' : 'mehr');
+  return { p, a, b, erst, zweit, satz: `Je ${erst} ${a}, desto ${zweit} ${b}.`, luecke: `Je ${erst} ${a}, desto <i class="lk"></i> ${b}.` };
+}
+function gJeDesto() {
+  const x = jeDesto();
+  const s = { eingabe: 'wahl', layout: 'zwei', frage: `<span class="satz">${x.luecke}</span><span class="auftrag">Ergänze „mehr“ oder „weniger“.</span>`,
+    optionen: ['mehr', 'weniger'], loesung: x.zweit, falsch: [],
+    hinweisFalsch: x.p ? 'Stell dir die Sache vor. Hier gilt: mehr ergibt mehr, weniger ergibt weniger.' : 'Stell dir die Sache vor. Hier gilt: mehr ergibt weniger, weniger ergibt mehr.',
+    weg: x.satz };
+  return { typ: 'jedesto', kann: 5, thema: 'zuordnungen', punkte: 1, id: `jd|${x.satz}`, kurz: x.satz.replace(`desto ${x.zweit}`, 'desto …'), loesungText: x.zweit, schritte: [s] };
+}
+// Dinge für proportionale und antiproportionale Zuordnungen
+const PROP = [
+  { pl: 'Brote', sg: 'Brot', kopf: 'Brote', ks: 'Brot' }, { pl: 'Flaschen Saft', sg: 'Flasche Saft', kopf: 'Flaschen', ks: 'Flasche' },
+  { pl: 'Pizzen', sg: 'Pizza', kopf: 'Pizzen', ks: 'Pizza' }, { pl: 'Kilogramm Äpfel', sg: 'Kilogramm Äpfel', kopf: 'Kilogramm', ks: 'Kilogramm' },
+  { pl: 'T-Shirts', sg: 'T-Shirt', kopf: 'T-Shirts', ks: 'T-Shirt' }, { pl: 'Packungen Kekse', sg: 'Packung Kekse', kopf: 'Packungen', ks: 'Packung' },
+  { pl: 'Becher Kakao', sg: 'Becher Kakao', kopf: 'Becher', ks: 'Becher' }
+];
+const ANTI = [
+  { pl: 'Personen', sg: 'Person', satz: (n, v) => `${n} Personen brauchen für eine Arbeit ${v} Minuten. Alle arbeiten gleich schnell.`,
+    frage: n => `Berechne die Zeit für ${n} Personen.`, antwort: (n, v) => `${n} Personen brauchen ${v} Minuten.` },
+  { pl: 'Waffeleisen', sg: 'Waffeleisen', satz: (n, v) => `Wir backen Waffeln für ein Fest. ${n} Waffeleisen brauchen dafür ${v} Minuten.`,
+    frage: n => `Berechne die Backzeit mit ${n} Waffeleisen.`, antwort: (n, v) => `${n} Waffeleisen brauchen ${v} Minuten.` },
+  { pl: 'Pumpen', sg: 'Pumpe', satz: (n, v) => `${n} Pumpen brauchen für eine Arbeit ${v} Minuten. Alle Pumpen sind gleich stark.`,
+    frage: n => `Berechne die Zeit für ${n} Pumpen.`, antwort: (n, v) => `${n} Pumpen brauchen ${v} Minuten.` },
+  { pl: 'Maler', sg: 'Maler', satz: (n, v) => `${n} Maler streichen einen Raum in ${v} Minuten. Alle arbeiten gleich schnell.`,
+    frage: n => `Berechne die Zeit für ${n} Maler.`, antwort: (n, v) => `${n} Maler brauchen ${v} Minuten.` }
+];
+// Zahlen für einen Dreisatz: n1 → v1, 1 → m, n2 → v2
+function neuDs(art, filter) {
+  for (let i = 0; i < 400; i++) {
+    let d;
+    if (art === 'p') {
+      const n1 = zi(2, 6), e = zi(2, 9), n2 = zi(2, 9), x = wahl(PROP);
+      if (n2 === n1) continue;
+      d = { art, n1, v1: n1 * e, m: e, n2, v2: n2 * e, pl: x.pl, sg: x.sg, kl: x.kopf, ks: x.ks, kr: 'Kosten', u: '€', was: 'die Kosten',
+        satz: `${n1} ${x.pl} kosten ${n1 * e} €.`, frage: `Berechne die Kosten für ${n2} ${x.pl}.`, antwort: `${n2} ${x.pl} kosten ${n2 * e} €.` };
+    } else {
+      const n1 = zi(2, 6), n2 = zi(2, 8), x = wahl(ANTI);
+      if (n2 === n1) continue;
+      const T = kgv(n1, n2) * wahl([1, 2, 3, 4, 5, 6, 10]);
+      if (T > 120 || T / n1 < 4 || T / n2 < 2) continue;
+      d = { art, n1, v1: T / n1, m: T, n2, v2: T / n2, pl: x.pl, sg: x.sg, kl: x.pl, ks: x.sg, kr: 'Zeit', u: 'min', was: 'die Zeit',
+        satz: x.satz(n1, T / n1), frage: x.frage(n2), antwort: x.antwort(n2, T / n2), x };
+    }
+    if (gesperrt(d.n1, d.v1) || [d.n1, d.n2, d.v2].includes(d.v1) || [d.n1, d.n2].includes(d.v2)) continue;
+    if (filter && !filter(d)) continue;
+    return d;
+  }
+  return art === 'p' ? neuDs('p') : neuDs('a');
+}
+const mitU = (v, d) => `${v} ${d.u}`;
+// stufe 0: nur erste Zeile · 1: mittlere Zeile gerechnet · 2: fertig
+function tabDs(d, stufe, aktiv) {
+  const p = d.art === 'p';
+  return tab({ kl: d.kl, kr: d.kr, aktiv,
+    z: [[d.n1, mitU(d.v1, d)], [1, stufe >= 1 ? mitU(d.m, d) : ''], [d.n2, stufe >= 2 ? mitU(d.v2, d) : '']],
+    opL: ['', `: ${d.n1} ↓`, `· ${d.n2} ↓`],
+    opR: ['', stufe >= 1 ? `↓ ${p ? ':' : '·'} ${d.n1}` : '', stufe >= 2 ? `↓ ${p ? '·' : ':'} ${d.n2}` : ''] });
+}
+const wegDs = d => d.art === 'p'
+  ? `1 ${d.ks}: ${d.v1} € : ${d.n1} = ${d.m} €. ${d.n2} ${d.kl}: ${d.m} € · ${d.n2} = ${d.v2} €.`
+  : `1 ${d.ks}: ${d.v1} min · ${d.n1} = ${d.m} min. ${d.n2} ${d.kl}: ${d.m} min : ${d.n2} = ${d.v2} min.`;
+const ueberlege = d => d.art === 'p' ? `Überlege: mehr ${d.kl}. Sind die Kosten dann mehr oder weniger?` : `Überlege: mehr ${d.kl}. Ist die Zeit dann mehr oder weniger?`;
+const jeSatz = d => d.art === 'p' ? `Je mehr ${d.kl}, desto mehr Kosten: proportional.` : `Je mehr ${d.kl}, desto weniger Zeit: antiproportional.`;
+
+function gArt() {
+  const r = zufall(), p = zufall() < 0.5;
+  let frage, bild = '', kurz, hinweis, weg, paare = [];
+  if (r < 0.4) {
+    const halb = zufall() < 0.35, x = wahl(p ? PROP : ANTI), wie = halb ? 'Halb' : 'Doppelt';
+    const satz = p ? `${wie} so viele ${x.kopf} kosten ${halb ? 'halb' : 'doppelt'} so viel Geld.` : `${wie} so viele ${x.pl} brauchen ${halb ? 'doppelt' : 'halb'} so viel Zeit.`;
+    frage = `<span class="satz">${satz}</span>`; kurz = satz;
+    hinweis = p ? 'Lies genau: Beide Größen ändern sich gleich.' : 'Lies genau: Eine Größe wird mehr, die andere wird weniger.';
+    weg = p ? 'Beide ändern sich gleich: proportional.' : 'Eine wird mehr, die andere weniger: antiproportional.';
+  } else if (r < 0.75) {
+    const d = neuDs(p ? 'p' : 'a', d => (d.art === 'p' || d.v1 % 2 === 0) && !gesperrt(2 * d.n1, d.art === 'p' ? 2 * d.v1 : d.v1 / 2));
+    const v2 = p ? 2 * d.v1 : d.v1 / 2; paare = [[d.n1, d.v1], [2 * d.n1, v2]];
+    bild = tab({ kl: d.kl, kr: d.kr, z: [[d.n1, mitU(d.v1, d)], [2 * d.n1, mitU(v2, d)]] });
+    frage = 'Sieh dir die Tabelle an.'; kurz = `${d.kl} ${d.n1} → ${mitU(d.v1, d)}, ${2 * d.n1} → ${mitU(v2, d)}`;
+    hinweis = `Links wird die Zahl doppelt so groß. Sieh rechts: Wird die Zahl größer oder kleiner?`;
+    weg = p ? 'Links mal 2, rechts mal 2: proportional.' : 'Links mal 2, rechts geteilt durch 2: antiproportional.';
+  } else {
+    const x = jeDesto(); while (x.p !== p) Object.assign(x, jeDesto());
+    frage = `<span class="satz">${x.satz}</span>`; kurz = x.satz;
+    hinweis = p ? 'Lies genau: mehr ergibt mehr, weniger ergibt weniger.' : 'Lies genau: mehr ergibt weniger, weniger ergibt mehr.';
+    weg = p ? 'Mehr ergibt mehr: proportional.' : 'Mehr ergibt weniger: antiproportional.';
+  }
+  const s = { eingabe: 'wahl', layout: 'liste', frage: `${frage}<span class="auftrag">Entscheide: proportional oder antiproportional.</span>`, bild,
+    optionen: PA.slice(), loesung: p ? PA[0] : PA[1], falsch: [], hinweisFalsch: hinweis, weg };
+  return { typ: 'art', kann: 6, thema: 'zuordnungen', punkte: 1, id: `art|${kurz}`, kurz, loesungText: s.loesung, schritte: [s], paare };
+}
+function gTabelle() {
+  for (let i = 0; i < 400; i++) {
+    const p = zufall() < 0.5, f = wahl([[1, 2, 4], [1, 2, 3], [2, 4, 8], [2, 4, 6], [3, 6, 9]]);
+    const x = wahl(p ? PROP : ANTI), kl = p ? x.kopf : x.pl, u = p ? '€' : 'min';
+    let v;
+    if (p) { const e = zi(2, 9); v = f.map(n => n * e); }
+    else { const T = wahl([24, 36, 48, 60, 72, 96, 120]); if (f.some(n => T % n)) continue; v = f.map(n => T / n); if (v[2] < 2 || v[0] > 60) continue; }
+    if (f.some((n, j) => gesperrt(n, v[j]))) continue;
+    const k1 = f[1] / f[0], k2 = f[2] / f[0];
+    const z = (a, b) => [[f[0], `${v[0]} ${u}`], [f[1], a], [f[2], b]];
+    const base = { kl, kr: p ? 'Kosten' : 'Zeit' };
+    const tipp = k => p ? `Links: ${f[0]} mal ${k}. Mehr ${kl} kosten mehr: rechts auch mal ${k}.` : `Links: ${f[0]} mal ${k}. Mehr ${kl} brauchen weniger Zeit: rechts geteilt durch ${k}.`;
+    const falschBei = j => [{ wert: p ? v[0] / (f[j] / f[0]) : v[0] * (f[j] / f[0]), hinweis: tipp(f[j] / f[0]) }];
+    const s1 = { eingabe: 'zahl', einheit: u, frage: 'Ergänze die Tabelle: das gelbe Feld.', bild: tab({ ...base, z: z('', ''), aktiv: 'r1' }), loesung: v[1], falsch: falschBei(1), hinweisFalsch: tipp(k1),
+      weg: p ? `${v[0]} ${u} · ${k1} = ${v[1]} ${u}` : `${v[0]} ${u} : ${k1} = ${v[1]} ${u}` };
+    const s2 = { eingabe: 'zahl', einheit: u, frage: 'Ergänze die Tabelle: das gelbe Feld.', bild: tab({ ...base, z: z(`${v[1]} ${u}`, ''), aktiv: 'r2' }), loesung: v[2], falsch: falschBei(2), hinweisFalsch: tipp(k2),
+      weg: p ? `${v[0]} ${u} · ${k2} = ${v[2]} ${u}` : `${v[0]} ${u} : ${k2} = ${v[2]} ${u}` };
+    const fertig = tab({ ...base, z: z(`${v[1]} ${u}`, `${v[2]} ${u}`) });
+    const s3 = { eingabe: 'wahl', layout: 'liste', frage: 'Entscheide: proportional oder antiproportional.', bild: fertig, optionen: PA.slice(), loesung: p ? PA[0] : PA[1], falsch: [],
+      hinweisFalsch: 'Sieh dir die Zahlen an: Links werden sie größer. Und rechts?', weg: p ? 'Mehr ergibt mehr: proportional.' : 'Mehr ergibt weniger: antiproportional.' };
+    return { typ: 'tabelle', kann: 7, thema: 'zuordnungen', punkte: 2, id: `tabelle|${kl}|${f.join()}|${v[0]}`,
+      kurz: `${kl} ${f[0]} → ${v[0]} ${u}, ${f[1]} → ?, ${f[2]} → ?`, loesungText: `${v[1]} ${u}, ${v[2]} ${u}, ${s3.loesung}`,
+      weg: `${f[1]} → ${v[1]} ${u}, ${f[2]} → ${v[2]} ${u}: ${s3.loesung}`, bildFertig: fertig, schritte: [s1, s2, s3], paare: f.map((n, j) => [n, v[j]]), daten: { p, f, v } };
+  }
+  return gJeDesto();
+}
+
+// ---------- Dreisatz (Kann 8 bis 12) ----------
+function gAnlegen() {
+  const d = neuDs(zufall() < 0.5 ? 'p' : 'a');
+  const soll = { kl: d.kl, kr: d.kr, l0: String(d.n1), r0: mitU(d.v1, d), l1: '1', l2: String(d.n2) };
+  const reihen = ['kl', 'kr', 'l0', 'r0', 'l1', 'l2'], alle = mische(reihen.map(k => soll[k]));
+  const tipps = {
+    kl: `Links steht, was du in der Frage schon kennst: ${d.kl}. Rechts steht, was gesucht ist.`,
+    kr: `Rechts steht, was gesucht ist: ${d.kr === 'Kosten' ? 'die Kosten' : 'die Zeit'}.`,
+    l0: `In die erste Zeile kommt, was im Text zusammen steht. Links: die Zahl für ${d.kl}.`,
+    r0: `In die erste Zeile kommt, was im Text zusammen steht. Rechts: ${d.kr === 'Kosten' ? 'die Kosten' : 'die Zeit'} mit Einheit.`,
+    l1: 'In der mittleren Zeile steht eine 1.',
+    l2: `In die letzte Zeile kommt die Zahl aus der Frage: ${d.n2} ${d.kl}.`
+  };
+  const text = `${d.satz} ${d.frage}`;
+  const stand = { kl: '', kr: '', l0: '', r0: '', l1: '', l2: '' };
+  const bildVon = aktiv => tab({ kl: stand.kl, kr: stand.kr, aktiv, z: [[stand.l0, stand.r0], [stand.l1, ''], [stand.l2, '?']] });
+  const schritte = [];
+  let rest = alle.slice();
+  for (const k of reihen) {
+    schritte.push({ eingabe: 'wahl', layout: 'kacheln', frage: `${text}<span class="auftrag">Lege die Tabelle an. Tippe auf das Kärtchen für das gelbe Feld.</span>`,
+      bild: bildVon(k), optionen: rest.slice(), loesung: soll[k], falsch: [], hinweisFalsch: tipps[k], weg: '' });
+    stand[k] = soll[k]; rest = rest.filter(x => x !== soll[k]);
+  }
+  const fertig = bildVon(null);
+  return { typ: 'anlegen', kann: 8, thema: 'dreisatz', punkte: 2, id: `anlegen|${d.kl}|${d.n1}|${d.v1}|${d.n2}`, kurz: `Tabelle anlegen: ${text}`,
+    loesungText: `${d.kl} | ${d.kr}: ${d.n1} | ${mitU(d.v1, d)}, 1 | …, ${d.n2} | ?`, weg: 'Zwei Spalten mit Wörtern, drei Zeilen, in der mittleren Zeile eine 1.', bildFertig: fertig, schritte, paare: [[d.n1, d.v1]], daten: d };
+}
+function gDreisatz(art) {
+  const d = neuDs(art), p = art === 'p', text = `${d.satz} ${d.frage}`;
+  const s0 = { eingabe: 'wahl', layout: 'liste', frage: `${text}<span class="auftrag">Entscheide zuerst: proportional oder antiproportional.</span>`, bild: tabDs(d, 0, null),
+    optionen: PA.slice(), loesung: p ? PA[0] : PA[1], falsch: [], hinweisFalsch: ueberlege(d), weg: jeSatz(d) };
+  const s1 = { eingabe: 'zahl', einheit: d.u, frage: `${text}<span class="auftrag">Berechne ${d.was} für 1 ${d.ks}.</span>`, bild: tabDs(d, 0, 'r1'), loesung: d.m,
+    falsch: p ? [{ wert: d.v1 * d.n1, hinweis: `1 ${d.ks} kostet weniger als ${d.n1} ${d.kl}. Rechne geteilt durch ${d.n1}.` }, { wert: d.v1 - d.n1, hinweis: `Nicht minus. Rechne geteilt durch ${d.n1}.` }]
+      : [{ wert: d.v1 / d.n1, hinweis: `1 ${d.ks} braucht mehr Zeit als ${d.n1} ${d.kl}. Rechne umgekehrt: mal ${d.n1}.` }, { wert: d.v1 + d.n1, hinweis: `Nicht plus. Rechne mal ${d.n1}.` }],
+    hinweisFalsch: p ? `Links: geteilt durch ${d.n1}. Rechts rechnest du gleich: ${d.v1} geteilt durch ${d.n1}.` : `Links: geteilt durch ${d.n1}. Rechts rechnest du umgekehrt: ${d.v1} mal ${d.n1}.`,
+    weg: p ? `${d.v1} € : ${d.n1} = ${d.m} €` : `${d.v1} min · ${d.n1} = ${d.m} min` };
+  const s2 = { eingabe: 'zahl', einheit: d.u, frage: `${text}<span class="auftrag">Berechne ${d.was} für ${d.n2} ${d.kl}.</span>`, bild: tabDs(d, 1, 'r2'), loesung: d.v2,
+    falsch: p ? [{ wert: d.m / d.n2, hinweis: `${d.n2} ${d.kl} kosten mehr als 1 ${d.ks}. Rechne mal ${d.n2}.` }, { wert: d.v1 * d.n2, hinweis: `Rechne mit der mittleren Zeile: ${d.m} mal ${d.n2}.` }]
+      : [{ wert: d.m * d.n2, hinweis: `${d.n2} ${d.kl} brauchen weniger Zeit als 1 ${d.ks}. Rechne umgekehrt: geteilt durch ${d.n2}.` }, { wert: d.v1 / d.n2, hinweis: `Rechne mit der mittleren Zeile: ${d.m} geteilt durch ${d.n2}.` }],
+    hinweisFalsch: p ? `Links: mal ${d.n2}. Rechts rechnest du gleich: ${d.m} mal ${d.n2}.` : `Links: mal ${d.n2}. Rechts rechnest du umgekehrt: ${d.m} geteilt durch ${d.n2}.`,
+    weg: (p ? `${d.m} € · ${d.n2} = ${d.v2} €. ` : `${d.m} min : ${d.n2} = ${d.v2} min. `) + d.antwort };
+  return { typ: p ? 'dsProp' : 'dsAnti', kann: p ? 9 : 10, thema: 'dreisatz', punkte: 3, id: `ds|${art}|${d.kl}|${d.n1}|${d.v1}|${d.n2}`, kurz: text,
+    loesungText: `1 ${d.ks}: ${mitU(d.m, d)}, ${d.n2} ${d.kl}: ${mitU(d.v2, d)}`, weg: wegDs(d), bildFertig: tabDs(d, 2, null), schritte: [s0, s1, s2], paare: [[d.n1, d.v1]], daten: d };
+}
+// Antiproportional, gesucht ist die Anzahl der Personen
+function gDreisatzAnzahl() {
+  const d = neuDs('a', d => d.x === ANTI[0] && d.n2 > d.n1);
+  const text = `${d.n1} Personen brauchen für eine Arbeit ${d.v1} Minuten. Alle arbeiten gleich schnell. Die Arbeit soll in ${d.v2} Minuten fertig sein. Berechne die Anzahl der Personen.`;
+  const t = (mitte, unten, aktiv) => tab({ kl: 'Personen', kr: 'Zeit', aktiv, z: [[d.n1, `${d.v1} min`], [1, mitte], [unten, `${d.v2} min`]], opL: ['', `: ${d.n1} ↓`, ''], opR: ['', mitte ? `↓ · ${d.n1}` : '', ''] });
+  const s0 = { eingabe: 'wahl', layout: 'liste', frage: `${text}<span class="auftrag">Entscheide zuerst: proportional oder antiproportional.</span>`, bild: t('', '?', null),
+    optionen: PA.slice(), loesung: PA[1], falsch: [], hinweisFalsch: 'Überlege: Die Arbeit soll schneller fertig sein. Braucht man dann mehr Personen oder weniger?', weg: 'Je weniger Zeit, desto mehr Personen: antiproportional.' };
+  const s1 = { eingabe: 'zahl', einheit: 'min', frage: `${text}<span class="auftrag">Berechne zuerst die Zeit für 1 Person.</span>`, bild: t('', '?', 'r1'), loesung: d.m,
+    falsch: [{ wert: d.v1 / d.n1, hinweis: `1 Person braucht mehr Zeit als ${d.n1} Personen. Rechne umgekehrt: mal ${d.n1}.` }],
+    hinweisFalsch: `Links: geteilt durch ${d.n1}. Rechts rechnest du umgekehrt: ${d.v1} mal ${d.n1}.`, weg: `${d.v1} min · ${d.n1} = ${d.m} min` };
+  const s2 = { eingabe: 'zahl', einheit: 'Personen', frage: `${text}<span class="auftrag">Berechne die Anzahl der Personen für ${d.v2} Minuten.</span>`, bild: t(`${d.m} min`, '', 'l2'), loesung: d.n2,
+    falsch: [{ wert: d.m - d.v2, hinweis: `Nicht minus. Rechts: ${d.m} geteilt durch welche Zahl ist ${d.v2}?` }],
+    hinweisFalsch: `1 Person braucht ${d.m} Minuten. Rechne ${d.m} geteilt durch ${d.v2}.`, weg: `${d.m} : ${d.v2} = ${d.n2}. Für ${d.v2} Minuten braucht man ${d.n2} Personen.` };
+  return { typ: 'dsAnzahl', kann: 10, thema: 'dreisatz', punkte: 3, id: `dsanz|${d.n1}|${d.v1}|${d.v2}`, kurz: text,
+    loesungText: `1 Person: ${d.m} min, ${d.v2} min: ${d.n2} Personen`, weg: `1 Person: ${d.v1} min · ${d.n1} = ${d.m} min. ${d.m} : ${d.v2} = ${d.n2} Personen.`,
+    bildFertig: t(`${d.m} min`, String(d.n2), null), schritte: [s0, s1, s2], paare: [[d.n1, d.v1]], daten: d };
+}
+function gAntwortsatz() {
+  let frage, bild = '', richtig, falsch, kurz, paare = [];
+  if (zufall() < 0.3) {
+    const x = neuErloes(); paare = [[x.n, x.p]];
+    frage = `${x.n} ${x.w.pl}, Preis ${x.p} €. Die Rechnung: <b>${x.n} · ${x.p} € = ${x.E} €</b>`; kurz = `Antwortsatz zu ${x.n} · ${x.p} € = ${x.E} €`;
+    richtig = `Der Erlös ist ${x.E} €.`;
+    falsch = [{ wert: String(x.E), hinweis: 'Das ist nur eine Zahl. Ein Antwortsatz ist ein Satz mit Zahl und Einheit.' },
+      { wert: `Der Erlös ist ${x.E}.`, hinweis: 'Die Einheit fehlt.' }, { wert: `Der Gewinn ist ${x.E} €.`, hinweis: 'Anzahl mal Preis ist der Erlös, nicht der Gewinn.' }];
+  } else {
+    const d = neuDs(zufall() < 0.5 ? 'p' : 'a'), p = d.art === 'p'; paare = [[d.n1, d.v1]];
+    frage = `${d.satz} ${d.frage}`; bild = tabDs(d, 2, null); kurz = `Antwortsatz zu: ${d.frage}`;
+    richtig = d.antwort;
+    const ohne = p ? d.antwort.replace(' €.', '.') : d.antwort.replace(' Minuten.', '.');
+    const andere = p ? d.antwort.replace(' €.', ' Minuten.') : d.antwort.replace(' Minuten.', ' €.');
+    falsch = [{ wert: String(d.v2), hinweis: 'Das ist nur eine Zahl. Ein Antwortsatz ist ein Satz mit Zahl und Einheit.' },
+      { wert: ohne, hinweis: 'Die Einheit fehlt.' }, { wert: andere, hinweis: `Die Einheit ist falsch. ${p ? 'Kosten haben die Einheit €.' : 'Die Zeit hat die Einheit Minuten.'}` }];
+  }
+  const s = { eingabe: 'wahl', layout: 'liste', frage: `${frage}<span class="auftrag">Wähle den richtigen Antwortsatz.</span>`, bild,
+    optionen: mische([richtig, ...falsch.map(f => f.wert)]), loesung: richtig, falsch, hinweisFalsch: 'Ein Antwortsatz ist ein Satz mit Zahl und Einheit.', weg: 'Ein Satz mit Zahl und Einheit.' };
+  return { typ: 'antwortsatz', kann: 11, thema: 'dreisatz', punkte: 1, id: `antwort|${richtig}`, kurz, loesungText: richtig, schritte: [s], paare };
+}
+function gFehler() {
+  for (let i = 0; i < 400; i++) {
+    const p = zufall() < 0.4, n = zi(2, 5);
+    let text, falschWert, richtigWert, v, opt, s2, kurz, weg;
+    if (p) {
+      const x = wahl(PROP), e = zi(2, 9); v = n * e; falschWert = v * n; richtigWert = e;
+      text = `${n} ${x.pl} kosten ${v} €. Eine Schülerin schreibt: <b>„1 ${x.sg} kostet ${falschWert} €.“</b>`;
+      opt = [`1 ${x.ks} kostet weniger als ${n} ${x.kopf}. Man muss geteilt rechnen.`, `1 ${x.ks} kostet mehr als ${n} ${x.kopf}. Die Rechnung stimmt.`, 'Die Einheit fehlt.'];
+      s2 = { eingabe: 'zahl', einheit: '€', frage: `${text}<span class="auftrag">Berechne richtig: die Kosten für 1 ${x.ks}.</span>`, loesung: richtigWert,
+        falsch: [{ wert: falschWert, hinweis: `Das ist die falsche Zahl. Rechne ${v} geteilt durch ${n}.` }], hinweisFalsch: `Rechne ${v} geteilt durch ${n}.`, weg: `${v} € : ${n} = ${e} €` };
+      kurz = `${n} ${x.pl} kosten ${v} €. „1 ${x.sg} kostet ${falschWert} €.“`; weg = `1 ${x.ks} kostet weniger: ${v} € : ${n} = ${e} €.`;
+    } else {
+      const x = wahl(ANTI), w = zi(2, 10); v = n * w; falschWert = w; richtigWert = v * n;
+      if (richtigWert > 150) continue;
+      text = `${n} ${x.pl} brauchen für eine Arbeit ${v} Minuten. Ein Schüler schreibt: <b>„1 ${x.sg} braucht ${w} Minuten.“</b>`;
+      opt = [`1 ${x.sg} braucht mehr Zeit als ${n} ${x.pl}. Man muss mal rechnen.`, `1 ${x.sg} braucht weniger Zeit als ${n} ${x.pl}. Die Rechnung stimmt.`, 'Die Einheit fehlt.'];
+      s2 = { eingabe: 'zahl', einheit: 'min', frage: `${text}<span class="auftrag">Berechne richtig: die Zeit für 1 ${x.sg}.</span>`, loesung: richtigWert,
+        falsch: [{ wert: falschWert, hinweis: `Das ist die falsche Zahl. Rechne ${v} mal ${n}.` }], hinweisFalsch: `Rechne ${v} mal ${n}.`, weg: `${v} min · ${n} = ${richtigWert} min` };
+      kurz = `${n} ${x.pl} brauchen ${v} Minuten. „1 ${x.sg} braucht ${w} Minuten.“`; weg = `1 ${x.sg} braucht mehr Zeit: ${v} min · ${n} = ${richtigWert} min.`;
+    }
+    if (gesperrt(n, v) || falschWert === richtigWert) continue;
+    const s1 = { eingabe: 'wahl', layout: 'liste', frage: `${text}<span class="auftrag">Wähle den Satz, der den Fehler beschreibt.</span>`, optionen: mische(opt), loesung: opt[0],
+      falsch: [{ wert: opt[1], hinweis: p ? 'Stell dir vor: Du kaufst nur ein Stück. Bezahlst du dann mehr oder weniger?' : 'Stell dir vor: Du arbeitest allein. Brauchst du dann mehr Zeit oder weniger?' },
+        { wert: opt[2], hinweis: 'Die Einheit steht da. Sieh dir die Zahlen an.' }], hinweisFalsch: 'Sieh dir die Zahlen an.', weg: opt[0] };
+    return { typ: 'fehler', kann: 12, thema: 'dreisatz', punkte: 2, id: `fehler|${kurz}`, kurz, loesungText: `${richtigWert} ${p ? '€' : 'min'}`, weg, schritte: [s1, s2], paare: [[n, v]], daten: { p, n, v, falschWert, richtigWert } };
+  }
+  return gDreisatz('a');
+}
+
+const GENERATOREN = [
+  { f: gGroesse, g: 1.5, thema: 'groessen' }, { f: gEinheitFehlt, g: 0.8, thema: 'groessen' }, { f: gEinheitWahl, g: 0.7, thema: 'groessen' },
+  { f: gWort, g: 1.2, thema: 'geld' }, { f: gErloes, g: 1.8, thema: 'geld' },
+  { f: gJeDesto, g: 1, thema: 'zuordnungen' }, { f: gArt, g: 1.2, thema: 'zuordnungen' }, { f: gTabelle, g: 1.3, thema: 'zuordnungen' },
+  { f: gAnlegen, g: 1, thema: 'dreisatz' }, { f: () => gDreisatz('p'), g: 1.5, thema: 'dreisatz' }, { f: () => gDreisatz('a'), g: 1.5, thema: 'dreisatz' },
+  { f: gDreisatzAnzahl, g: 0.5, thema: 'dreisatz' }, { f: gAntwortsatz, g: 0.8, thema: 'dreisatz' }, { f: gFehler, g: 1, thema: 'dreisatz' }
+];
+function erzeugeAufgabe(themen) {
+  const pool = GENERATOREN.filter(x => themen.includes(x.thema));
+  const liste = pool.length ? pool : GENERATOREN;
+  let r = zufall() * liste.reduce((s, x) => s + x.g, 0);
+  for (const x of liste) { r -= x.g; if (r <= 0) return fertig(x.f()); }
+  return fertig(liste[liste.length - 1].f());
+}
+function fertig(a) {
+  // Fehlerbilder, die zufällig die Lösung treffen, keine ganze positive Zahl sind oder doppelt vorkommen, raus
+  for (const s of a.schritte) {
+    const seen = new Set();
+    s.falsch = (s.falsch || []).filter(f => {
+      if (seen.has(f.wert) || f.wert === s.loesung) return false; seen.add(f.wert);
+      if (s.eingabe === 'zahl' && !(Number.isInteger(f.wert) && f.wert > 0)) return false;
+      return true;
+    });
+    if (!s.bild) s.bild = '';
+  }
+  if (!a.weg) a.weg = a.schritte[a.schritte.length - 1].weg;
+  return a;
+}
+
+// ---------- Prüfung eines Schritts ----------
+function pruefe(s, e) {
+  e = e || {};
+  if (s.eingabe === 'wahl') {
+    if (e.wahl === null || e.wahl === undefined || e.wahl === '') return { status: 'leer', hinweis: 'Tippe auf eine Antwort.' };
+    if (e.wahl === s.loesung) return { status: 'richtig' };
+    const f = s.falsch.find(x => x.wert === e.wahl);
+    return { status: 'falsch', hinweis: f ? f.hinweis : s.hinweisFalsch };
+  }
+  const z = zahlLesen(e.zahl);
+  if (z === null) return { status: 'leer', hinweis: 'Tippe eine Zahl ein.' };
+  if (z === s.loesung) return { status: 'richtig' };
+  const f = s.falsch.find(x => x.wert === z);
+  return { status: 'falsch', hinweis: f ? f.hinweis : s.hinweisFalsch };
+}
+</script>
+<script>
+'use strict';
+// ======================= Oberfläche =======================
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const S = { dauer: 300, themen: THEMEN.slice(), sound: true,
+  laeuft: false, punkte: 0, falsch: 0, fehler: [], stat: {}, tEnde: 0, tStart: 0, aufgabe: null, schritt: 0, fehlerBei: false, hilfe: false, gesperrt: false, timer: null, letzteSek: -1, weiter: null, letzte: [] };
+function speichern(k, v) { try { localStorage.setItem('klausursprint.' + k, JSON.stringify(v)); } catch (e) { } }
+function laden(k, std) { try { const v = localStorage.getItem('klausursprint.' + k); return v === null ? std : JSON.parse(v); } catch (e) { return std; } }
+const zz = n => String(n).padStart(2, '0');
+const mmss = s => Math.floor(s / 60) + ':' + zz(s % 60);
+const dauerText = d => d === 0 ? 'ohne Zeit' : d % 60 === 0 ? (d / 60) + ' Minuten' : d + ' Sekunden';
+const rekordKey = () => `best.${S.dauer}.${THEMEN.filter(t => S.themen.includes(t)).join('')}`;
+
+let audio = null;
+function tonAn() { if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } } if (audio && audio.state === 'suspended') audio.resume(); }
+function ton(art) {
+  if (!S.sound || !audio) return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain(); o.connect(g); g.connect(audio.destination);
+  if (art === 'ok') { o.type = 'sine'; o.frequency.setValueAtTime(660, t); o.frequency.setValueAtTime(880, t + 0.08); g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); o.start(t); o.stop(t + 0.25); }
+  else if (art === 'nein') { o.type = 'sawtooth'; o.frequency.setValueAtTime(180, t); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3); o.start(t); o.stop(t + 0.3); }
+  else if (art === 'tick') { o.type = 'square'; o.frequency.setValueAtTime(1000, t); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05); o.start(t); o.stop(t + 0.05); }
+  else if (art === 'ende') { o.type = 'sine'; [523, 659, 784].forEach((f, i) => o.frequency.setValueAtTime(f, t + i * 0.15)); g.gain.setValueAtTime(0.15, t); g.gain.setValueAtTime(0.15, t + 0.4); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7); o.start(t); o.stop(t + 0.7); }
+}
+
+function zeigeStart() {
+  $('#start').hidden = false; $('#spiel').hidden = true; $('#ende').hidden = true;
+  const best = laden(rekordKey(), 0);
+  $('#rekordStart').innerHTML = best ? `Dein Rekord (${dauerText(S.dauer)}): <b>${best}</b> Punkte` : (S.dauer ? `Noch kein Rekord für ${dauerText(S.dauer)}.` : '');
+}
+function start() { tonAn(); startRunde(); }
+function startRunde() {
+  S.punkte = 0; S.falsch = 0; S.fehler = []; S.laeuft = true; S.letzteSek = -1; S.letzte = [];
+  S.stat = {}; THEMEN.forEach(t => { S.stat[t] = { r: 0, f: 0 }; });
+  S.tStart = performance.now(); S.tEnde = S.tStart + S.dauer * 1000;
+  $('#pRichtig').textContent = '0'; $('#pFalsch').textContent = '0';
+  $('#start').hidden = true; $('#ende').hidden = true; $('#spiel').hidden = false;
+  $('#leiste').hidden = S.dauer === 0; $('#beenden').hidden = S.dauer !== 0;
+  window.scrollTo(0, 0);
+  naechsteAufgabe();
+  if (S.timer) clearInterval(S.timer);
+  S.timer = setInterval(tick, 100); tick();
+}
+function tick() {
+  if (!S.laeuft) return;
+  if (S.dauer === 0) { $('#zeit').textContent = mmss(Math.floor((performance.now() - S.tStart) / 1000)); return; }
+  const rest = Math.max(0, S.tEnde - performance.now()), sek = Math.ceil(rest / 1000);
+  $('#zeit').textContent = mmss(sek); $('#leiste > div').style.width = (rest / (S.dauer * 1000) * 100) + '%';
+  const knapp = rest < 10000 && rest > 0; $('#leiste').classList.toggle('knapp', knapp); $('#zeit').classList.toggle('knapp', knapp);
+  if (sek !== S.letzteSek) { S.letzteSek = sek; if (knapp) ton('tick'); }
+  if (rest <= 0) ende();
+}
+function naechsteAufgabe() {
+  if (!S.laeuft) return;
+  let a; for (let i = 0; i < 30; i++) { a = erzeugeAufgabe(S.themen); if (!S.letzte.includes(a.id) && !(S.aufgabe && S.aufgabe.typ === a.typ && i < 10)) break; }
+  S.letzte.push(a.id); if (S.letzte.length > 14) S.letzte.shift();
+  S.aufgabe = a; S.schritt = 0; S.fehlerBei = false; S.hilfe = false; S.gesperrt = false; S.weiter = null;
+  melde('', ''); zeigeSchritt();
+}
+function zeigeSchritt() {
+  const a = S.aufgabe, s = a.schritte[S.schritt], n = a.schritte.length;
+  $('#typ').textContent = `${KANN[a.kann]} · ${a.punkte} ${a.punkte === 1 ? 'Punkt' : 'Punkte'}` + (n > 1 ? ` · Schritt ${S.schritt + 1} von ${n}` : '');
+  $('#frage').innerHTML = s.frage; $('#bild').innerHTML = s.bild || '';
+  baueAntwort();
+}
+function melde(html, art) { const m = $('#melden'); m.innerHTML = html; m.className = 'melden' + (art ? ' ' + art : ''); }
+function punkteGeben(n) {
+  S.punkte += n; $('#pRichtig').textContent = S.punkte;
+  const p = document.createElement('span'); p.className = 'plus'; p.textContent = '+' + n; $('.kopf .punkte').appendChild(p); setTimeout(() => p.remove(), 800);
+}
+function fehlerZaehlen() {
+  if (S.fehlerBei) return; S.fehlerBei = true; S.falsch++; $('#pFalsch').textContent = S.falsch;
+  S.stat[S.aufgabe.thema].f++;
+  S.fehler.push({ frage: S.aufgabe.kurz, loesung: S.aufgabe.loesungText });
+}
+function pruefen(wahlWert) {
+  if (!S.laeuft || S.gesperrt) return;
+  const a = S.aufgabe, s = a.schritte[S.schritt], f = $('#zahlFeld');
+  const r = pruefe(s, { wahl: wahlWert, zahl: f ? f.value : null });
+  if (r.status === 'leer') { melde(esc(r.hinweis || ''), 'fast'); return; }
+  if (r.status === 'falsch') { fehlerZaehlen(); ton('nein'); melde(esc(r.hinweis), 'nein'); if (f) f.focus(); return; }
+  ton('ok');
+  const weg = s.weg ? `<span class="weg">${esc(s.weg)}</span>` : '';
+  if (S.schritt < a.schritte.length - 1) { S.schritt++; zeigeSchritt(); melde(`Richtig ✓${weg}`, 'ok'); return; }
+  S.gesperrt = true;
+  if (a.bildFertig) $('#bild').innerHTML = a.bildFertig;
+  if (!S.fehlerBei) S.stat[a.thema].r++;
+  punkteGeben(a.punkte); melde(`Richtig ✓${weg}`, 'ok');
+  S.weiter = setTimeout(naechsteAufgabe, S.fehlerBei ? 2200 : a.schritte.length > 1 ? 1800 : 1200);
+}
+function loesungZeigen() {
+  if (!S.laeuft || S.gesperrt) return;
+  const a = S.aufgabe; S.hilfe = true; fehlerZaehlen(); S.gesperrt = true;
+  if (a.bildFertig) $('#bild').innerHTML = a.bildFertig;
+  melde(`Lösung: ${esc(a.loesungText)}<span class="weg">${esc(a.weg)}</span>`, 'fast');
+  $('#antwort').innerHTML = '<div class="knoepfe"><button id="weiterKnopf">Weiter</button></div>';
+  $('#weiterKnopf').addEventListener('click', naechsteAufgabe);
+}
+function ueberspringen() { if (!S.laeuft || S.gesperrt) return; fehlerZaehlen(); naechsteAufgabe(); }
+
+function einsetzen(t) {
+  const f = $('#zahlFeld'); if (!f) return;
+  const a = f.selectionStart ?? f.value.length, b = f.selectionEnd ?? f.value.length;
+  if (t === '⌫') { if (a === b && a > 0) { f.value = f.value.slice(0, a - 1) + f.value.slice(b); f.setSelectionRange(a - 1, a - 1); } else { f.value = f.value.slice(0, a) + f.value.slice(b); f.setSelectionRange(a, a); } }
+  else if (t === 'C') { f.value = ''; }
+  else { f.value = f.value.slice(0, a) + t + f.value.slice(b); const p = a + t.length; f.setSelectionRange(p, p); }
+  f.focus();
+}
+function baueAntwort() {
+  const s = S.aufgabe.schritte[S.schritt], el = $('#antwort'); let html = '';
+  if (s.eingabe === 'wahl') {
+    html = `<div class="wahl ${s.layout || 'liste'}">${s.optionen.map(o => `<button data-w="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  } else {
+    html = `<div class="zahlzeile"><input id="zahlFeld" type="text" autocomplete="off" inputmode="none" placeholder="Zahl" aria-label="Antwort"><span class="einheit">${esc(s.einheit || '')}</span></div>`;
+    html += `<div class="keypad">${['7', '8', '9', '⌫', '4', '5', '6', 'C', '1', '2', '3', 'OK', '0'].map(t => t === 'OK' ? '<button class="ok" data-t="OK">Prüfen</button>' : `<button data-t="${t}" class="${t === '⌫' || t === 'C' ? 'op' : t === '0' ? 'null' : ''}">${t}</button>`).join('')}</div>`;
+  }
+  html += '<div class="nebenzeile"><button id="skip">Überspringen</button><button class="loesung" id="loesungKnopf">Lösung zeigen</button></div>';
+  el.innerHTML = html;
+  el.querySelectorAll('.wahl button').forEach(b => b.addEventListener('click', () => { if (S.gesperrt) return; el.querySelectorAll('.wahl button').forEach(x => x.classList.toggle('an', x === b)); pruefen(b.dataset.w); }));
+  const kp = el.querySelector('.keypad'); if (kp) kp.addEventListener('pointerdown', ev => { const b = ev.target.closest('button'); if (!b) return; ev.preventDefault(); if (b.dataset.t === 'OK') pruefen(); else einsetzen(b.dataset.t); });
+  const f = $('#zahlFeld'); if (f) { f.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); pruefen(); } }); if (!window.matchMedia('(pointer: coarse)').matches) f.focus(); }
+  $('#skip').addEventListener('click', ueberspringen); $('#loesungKnopf').addEventListener('click', loesungZeigen);
+}
+
+function ende() {
+  S.laeuft = false; if (S.timer) clearInterval(S.timer); S.timer = null; if (S.weiter) clearTimeout(S.weiter);
+  ton('ende');
+  const best = laden(rekordKey(), 0), neu = S.dauer > 0 && S.punkte > best;
+  if (neu) speichern(rekordKey(), S.punkte);
+  $('#eRichtig').textContent = S.punkte;
+  $('#eText').textContent = (S.punkte === 1 ? 'Punkt' : 'Punkte') + (S.dauer ? ' in ' + dauerText(S.dauer) : ' in ' + mmss(Math.floor((performance.now() - S.tStart) / 1000)) + ' min');
+  $('#eFalsch').textContent = S.falsch ? `${S.falsch} ${S.falsch === 1 ? 'Aufgabe' : 'Aufgaben'} mit Fehler oder Hilfe` : 'Kein Fehler!';
+  $('#eNeu').textContent = neu && S.punkte > 0 ? '★ Neuer Rekord!' : '';
+  $('#rekordEnde').innerHTML = S.dauer ? `Rekord (${dauerText(S.dauer)}): <b>${Math.max(best, S.punkte)}</b> Punkte` : '';
+  const bl = $('#blockliste'); bl.innerHTML = '';
+  THEMEN.filter(t => S.themen.includes(t)).forEach(t => { const x = S.stat[t] || { r: 0, f: 0 }, d = document.createElement('div');
+    d.innerHTML = `<span>${esc(THEMANAME[t])}</span><span><span class="l">${x.r} richtig</span>${x.f ? ` · <span class="f">${x.f} mit Fehler</span>` : ''}</span>`; bl.appendChild(d); });
+  const fl = $('#fehlerliste'); fl.innerHTML = '';
+  $('#fehlerTitel').hidden = fl.hidden = S.fehler.length === 0;
+  S.fehler.slice(0, 15).forEach(f => { const d = document.createElement('div'); d.innerHTML = `<span>${esc(f.frage)}</span><span class="l">${esc(f.loesung)}</span>`; fl.appendChild(d); });
+  $('#teilFallback').hidden = true; $('#teilFallback').innerHTML = '';
+  $('#start').hidden = true; $('#spiel').hidden = true; $('#ende').hidden = false; window.scrollTo(0, 0);
+}
+function karteZeichnen() {
+  const c = $('#karte'); c.width = 1080; c.height = 1350; const g = c.getContext('2d');
+  g.fillStyle = '#f5f5f2'; g.fillRect(0, 0, 1080, 1350); g.fillStyle = '#35638A'; g.fillRect(0, 0, 1080, 300);
+  g.fillStyle = '#fff'; g.font = 'bold 92px "Segoe UI", Roboto, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('Klausur-Sprint', 540, 150);
+  g.font = '40px "Segoe UI", Roboto, Arial, sans-serif'; g.fillText('IFK1 M · Mathematik', 540, 230);
+  g.fillStyle = '#222'; g.font = 'bold 84px "Segoe UI", Roboto, Arial, sans-serif'; g.fillText('Dreisatz · Erlös · Gewinn', 540, 560);
+  g.fillStyle = '#B01A15'; g.font = 'bold 260px "Segoe UI", Roboto, Arial, sans-serif'; g.fillText(String(S.punkte), 540, 950);
+  g.fillStyle = '#222'; g.font = 'bold 52px "Segoe UI", Roboto, Arial, sans-serif'; g.fillText((S.punkte === 1 ? 'Punkt' : 'Punkte') + (S.dauer ? ' in ' + dauerText(S.dauer) : ''), 540, 1050);
+  g.fillStyle = '#555'; g.font = '38px "Segoe UI", Roboto, Arial, sans-serif'; g.fillText(new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' · Schaffst du mehr?', 540, 1160);
+  g.fillStyle = '#777'; g.font = '30px "Segoe UI", Roboto, Arial, sans-serif'; g.fillText('Kaspschak · Lore-Lorentz-Schule', 540, 1290);
+  return c;
+}
+async function teilen() {
+  const url = /^https?:/.test(location.href) ? ' ' + location.href.split('#')[0] : '';
+  const text = `Klausur-Sprint: ${S.punkte} ${S.punkte === 1 ? 'Punkt' : 'Punkte'}${S.dauer ? ' in ' + dauerText(S.dauer) : ''}! Schaffst du mehr?${url}`;
+  let datei = null; try { const b = await new Promise(res => karteZeichnen().toBlob(res, 'image/png')); if (b) datei = new File([b], 'klausur-sprint.png', { type: 'image/png' }); } catch (e) { }
+  if (navigator.share) { try { if (datei && navigator.canShare && navigator.canShare({ files: [datei] })) { await navigator.share({ files: [datei], text, title: 'Klausur-Sprint' }); return; } await navigator.share({ text, title: 'Klausur-Sprint' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  const f = $('#teilFallback'); f.hidden = false; const c = karteZeichnen(), u = c.toDataURL('image/png');
+  f.innerHTML = `<div class="teilbild"><img src="${u}" alt="Rekordkarte"><div class="klein">Bild gedrückt halten oder <a download="klausur-sprint.png" href="${u}">herunterladen</a>, dann teilen.</div></div><textarea class="kopie" readonly>${esc(text)}</textarea><button class="zweit" id="kopieren">Text kopieren</button>`;
+  $('#kopieren').addEventListener('click', async () => { try { await navigator.clipboard.writeText(text); $('#kopieren').textContent = 'Kopiert ✓'; } catch (e) { const t = f.querySelector('textarea'); t.focus(); t.select(); } });
+}
+
+function initStart() {
+  S.dauer = laden('dauer', 300); if (![0, 180, 300, 600].includes(S.dauer)) S.dauer = 300; S.sound = laden('sound', true);
+  const th = laden('themen', null); if (Array.isArray(th) && th.length) S.themen = th.filter(t => THEMEN.includes(t)); if (!S.themen.length) S.themen = THEMEN.slice();
+  const zc = $('#zeitChips'); zc.querySelectorAll('.chip').forEach(b => { b.classList.toggle('an', parseInt(b.dataset.s, 10) === S.dauer); b.addEventListener('click', () => { S.dauer = parseInt(b.dataset.s, 10); speichern('dauer', S.dauer); zc.querySelectorAll('.chip').forEach(x => x.classList.toggle('an', x === b)); zeigeStart(); }); });
+  const tc = $('#themaChips'); tc.querySelectorAll('.chip').forEach(b => { const t = b.dataset.t; b.classList.toggle('an', S.themen.includes(t)); b.addEventListener('click', () => { if (S.themen.includes(t)) { if (S.themen.length === 1) return; S.themen = S.themen.filter(x => x !== t); } else S.themen.push(t); b.classList.toggle('an', S.themen.includes(t)); speichern('themen', S.themen); zeigeStart(); }); });
+  const sc = $('#soundChip'); const soundZeigen = () => { sc.classList.toggle('an', S.sound); sc.textContent = S.sound ? '🔔 Ton an' : '🔕 Ton aus'; }; soundZeigen();
+  sc.addEventListener('click', () => { S.sound = !S.sound; speichern('sound', S.sound); soundZeigen(); });
+  $('#startKnopf').addEventListener('click', start); $('#nochmal').addEventListener('click', start); $('#zurueck').addEventListener('click', zeigeStart); $('#teilen').addEventListener('click', teilen); $('#beenden').addEventListener('click', ende);
+  zeigeStart();
+}
+initStart();
+</script>
+</body>
+</html>
