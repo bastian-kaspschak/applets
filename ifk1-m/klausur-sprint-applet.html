@@ -85,12 +85,7 @@
   .frage .satz { display: block; margin-top: 6px; font-size: 20px; }
   .frage .lk { display: inline-block; width: 3.2em; border-bottom: 2px solid var(--rot); height: 1em; vertical-align: baseline; }
   .bild { padding: 8px 16px 0; }
-  table.ds { border-collapse: collapse; margin: 0 auto; font-size: 18px; font-variant-numeric: tabular-nums; }
-  table.ds th, table.ds td { border: 1.5px solid #222; padding: 6px 14px; text-align: center; min-width: 4.6em; height: 2.1em; }
-  table.ds th { background: var(--hell); font-size: 15px; }
-  table.ds td.op, table.ds th.op { border: none; background: none; min-width: 3.2em; padding: 0 6px; font-size: 14px; color: var(--stahl); white-space: nowrap; }
-  table.ds .aktiv { background: var(--gelb); color: var(--rot); font-weight: 700; box-shadow: inset 0 0 0 2px var(--corten); }
-  table.ds .such { color: var(--rot); font-weight: 700; }
+  .bild svg.ds { display: block; margin: 0 auto; max-width: 100%; height: auto; }
   .melden { min-height: 34px; padding: 6px 16px; text-align: center; font-weight: 700; font-size: 16px; line-height: 1.3; margin-top: auto; }
   .melden.ok { color: var(--gruen); }
   .melden.nein { color: var(--rot); }
@@ -130,13 +125,13 @@
   .teilbild { margin-top: 10px; text-align: center; }
   .teilbild img { max-width: 60%; border: 1px solid var(--grau); }
   textarea.kopie { width: 100%; font: inherit; font-size: 14px; margin-top: 8px; height: 70px; }
-  @media (max-height: 640px) { .frage { font-size: 16px; } .frage .satz { font-size: 18px; } .keypad button { min-height: 40px; font-size: 20px; } table.ds { font-size: 16px; } table.ds th, table.ds td { height: 1.8em; padding: 3px 10px; } .wahl button { min-height: 44px; font-size: 17px; } }
+  @media (max-height: 640px) { .frage { font-size: 16px; } .frage .satz { font-size: 18px; } .keypad button { min-height: 40px; font-size: 20px; } .bild svg.ds { max-height: 150px; width: auto; } .wahl button { min-height: 44px; font-size: 17px; } }
   @media (max-height: 460px) and (orientation: landscape) {
     .fb { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; align-items: start; padding-right: 16px; }
     .bild { padding: 4px 0 0; } .frage { font-size: 15px; }
     .keypad button, .wahl button { min-height: 34px; font-size: 17px; } .zahlzeile input { font-size: 20px; padding: 4px 8px; } .melden { min-height: 24px; padding: 2px 16px; }
   }
-  @media (max-width: 380px) { .frage { font-size: 17px; } table.ds th, table.ds td { padding: 5px 8px; min-width: 4em; } table.ds td.op, table.ds th.op { min-width: 2.6em; padding: 0 3px; font-size: 13px; } }
+  @media (max-width: 380px) { .frage { font-size: 17px; } }
 </style>
 </head>
 <body>
@@ -150,8 +145,8 @@
   </header>
   <div class="inhalt">
     <h1>Klausur-Sprint</h1>
-    <p class="lead">Die Zeit läuft. Löse so viele Aufgaben wie möglich. Die Aufgaben sind wie in der
-      Kann-Liste: Größen, Geld, Zuordnungen und Dreisatz. Jede richtige Antwort gibt Punkte.</p>
+    <p class="lead">Die Zeit läuft. Löse so viele Aufgaben wie möglich. Die Aufgaben passen zu
+      deiner Kann-Liste: Größen, Geld, Zuordnungen und Dreisatz. Jede richtige Antwort gibt Punkte.</p>
 
     <h2>Zeit</h2>
     <div class="chips" id="zeitChips">
@@ -233,9 +228,9 @@ const THEMEN = ['groessen', 'geld', 'zuordnungen', 'dreisatz'];
 const THEMANAME = { groessen: 'Größen', geld: 'Preis, Erlös, Kosten, Gewinn', zuordnungen: 'Zuordnungen', dreisatz: 'Dreisatz' };
 // Die zwölf Zeilen der Kann-Liste vom 11.12.2026
 const KANN = {
-  1: 'Größe, Zahlenwert, Einheit', 2: 'Fehlt die Einheit?', 3: 'Preis, Erlös, Kosten, Gewinn', 4: 'Erlös und Gewinn berechnen',
+  1: 'Größe, Zahlenwert, Einheit', 2: 'Fehlende Einheit erkennen', 3: 'Preis, Erlös, Kosten, Gewinn', 4: 'Erlös und Gewinn berechnen',
   5: 'Je-desto-Satz', 6: 'Proportional oder antiproportional', 7: 'Tabelle fortsetzen',
-  8: 'Tabelle für den Dreisatz', 9: 'Proportionaler Dreisatz', 10: 'Antiproportionaler Dreisatz', 11: 'Antwortsatz', 12: 'Fehler finden'
+  8: 'Tabelle für den Dreisatz anlegen', 9: 'Proportionaler Dreisatz', 10: 'Antiproportionaler Dreisatz', 11: 'Antwortsatz', 12: 'Fehler finden'
 };
 // Gesperrt: Zahlenpaare der Klausur vom 18.12.2026 (Anzahl|Wert), aus Dreisatz, Tabellen, Erlös
 const PAARE_GESPERRT = new Set(['5|15', '4|12', '4|28', '2|60', '6|20', '2|40', '2|3', '4|6', '8|12', '1|40', '2|20', '4|10', '2|8', '4|16', '2|12', '40|2']);
@@ -258,14 +253,33 @@ const PA = ['proportional', 'antiproportional'];
 // ---------- Tabelle (HTML als Text) ----------
 // t: { kl, kr, z: [[l, r], …], opL: [..], opR: [..], aktiv: 'kl' | 'kr' | 'l0' | 'r1' … }
 // '' = leeres Feld, '?' = gesuchtes Feld; das aktive Feld ist gelb.
+// Gezeichnet wie auf den Arbeitsblättern: Strich unter den Wörtern, Strich in der Mitte,
+// außen gebogene Pfeile von Zeile zu Zeile, daneben die Rechnung.
 function tab(t) {
-  const ops = !!(t.opL || t.opR);
-  const kl = k => (k === t.aktiv ? ' class="aktiv"' : '');
-  const zelle = (v, k) => `<td${k === t.aktiv ? ' class="aktiv"' : v === '?' ? ' class="such"' : ''}>${v === '' ? (k === t.aktiv ? '?' : '&nbsp;') : v}</td>`;
-  const op = (arr, i) => ops ? `<td class="op">${arr && arr[i] ? arr[i] : ''}</td>` : '';
-  let h = `<table class="ds"><tr>${ops ? '<th class="op"></th>' : ''}<th${kl('kl')}>${t.kl === '' ? '&nbsp;' : t.kl}</th><th${kl('kr')}>${t.kr === '' ? '&nbsp;' : t.kr}</th>${ops ? '<th class="op"></th>' : ''}</tr>`;
-  t.z.forEach((z, i) => { h += `<tr>${op(t.opL, i)}${zelle(z[0], 'l' + i)}${zelle(z[1], 'r' + i)}${op(t.opR, i)}</tr>`; });
-  return h + '</table>';
+  const ops = !!(t.opL || t.opR), n = t.z.length, H = 40 + n * 34, cL = 125, cR = 215, OLIV = '#71803C';
+  const y = i => 53 + i * 34, r1 = x => Math.round(x * 10) / 10;
+  const feld = (v, k, cx, cy, kopf) => {
+    const akt = k === t.aktiv, txt = v === '' ? (akt ? '?' : '') : v, rot = akt || v === '?';
+    return (akt ? `<rect x="${cx - 42}" y="${cy - 14}" width="84" height="28" rx="4" fill="#fff3c4" stroke="#C87A3A" stroke-width="2"/>` : '') +
+      (txt === '' ? '' : `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="${kopf ? 14 : 16}" font-weight="${kopf || rot ? 700 : 400}" fill="${rot ? '#B01A15' : '#222'}">${txt}</text>`);
+  };
+  // gebogener Pfeil von Zeile i-1 zu Zeile i, links (s = -1) oder rechts (s = 1) der Tabelle
+  const pfeil = (i, s, text) => {
+    const x = s < 0 ? 76 : 264, y0 = y(i - 1) + 3, y1 = y(i) - 3, ym = (y0 + y1) / 2, xc = x + s * 22;
+    const dx = x - xc, dy = y1 - ym, l = Math.hypot(dx, dy), ux = dx / l, uy = dy / l, bx = x - 9 * ux, by = y1 - 9 * uy;
+    return `<path d="M${x} ${y0} Q${xc} ${ym} ${r1(bx)} ${r1(by)}" fill="none" stroke="${OLIV}" stroke-width="2"/>` +
+      `<path d="M${x} ${y1} L${r1(bx - 4 * uy)} ${r1(by + 4 * ux)} L${r1(bx + 4 * uy)} ${r1(by - 4 * ux)} Z" fill="${OLIV}"/>` +
+      (text ? `<text x="${x + s * 26}" y="${ym + 5}" text-anchor="${s < 0 ? 'end' : 'start'}" font-size="15" font-weight="700" fill="${OLIV}">${text}</text>` : '');
+  };
+  const W = ops ? 340 : 184;
+  let h = `<svg class="ds" viewBox="${ops ? 0 : 78} 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" role="img" font-family="Segoe UI, Roboto, Arial, sans-serif">` +
+    `<path d="M82 34 H258" stroke="#222" stroke-width="2" fill="none"/><path d="M170 4 V${H - 4}" stroke="#222" stroke-width="1.2" fill="none"/>` +
+    feld(t.kl, 'kl', cL, 18, true) + feld(t.kr, 'kr', cR, 18, true);
+  t.z.forEach((z, i) => {
+    h += feld(String(z[0]), 'l' + i, cL, y(i), false) + feld(String(z[1]), 'r' + i, cR, y(i), false);
+    if (ops && i > 0) h += pfeil(i, -1, t.opL && t.opL[i]) + pfeil(i, 1, t.opR && t.opR[i]);
+  });
+  return h + '</svg>';
 }
 
 // ---------- Größen (Kann 1 und 2) ----------
@@ -288,13 +302,13 @@ const GROESSEN = ['Masse', 'Volumen', 'Länge', 'Zeit', 'Anzahl'];
 const EINHEITEN = ['Gramm', 'Kilogramm', 'Milliliter', 'Zentimeter', 'Minuten', 'Stück'];
 function gGroesse() {
   const x = wahl(ANGABEN), art = wahl(['g', 'g', 'e', 'e', 'z']);
-  const wieEinheit = x.k ? `Die Einheit steht hinter der Zahl: ${x.k}.` : `Hier wird gezählt: ${x.z} Stück.`;
+  const wieEinheit = x.k ? `Die Einheit steht hinter der Zahl: ${x.k}. Wie heißt das Wort dazu?` : `Hier wird gezählt: ${x.z} Stück.`;
   let s;
   if (art === 'g') {
     const andere = mische(GROESSEN.filter(g => g !== x.g)).slice(0, 2);
     s = { frage: `<span class="satz"><b>${x.t}</b></span><span class="auftrag">Gib die Größe an.</span>`, optionen: mische([x.g, x.e, ...andere]), loesung: x.g,
       falsch: [{ wert: x.e, hinweis: `${x.e} ist die Einheit. Gesucht ist die Größe.` }],
-      hinweisFalsch: x.k ? `Sieh auf die Einheit: ${x.k}. Was misst man in ${x.e}?` : 'Hier wird gezählt. Wie heißt die Größe?',
+      hinweisFalsch: x.k ? `Die Einheit ist ${x.e}. Welche Größe hat diese Einheit?` : 'Hier wird gezählt. Wie heißt die Größe beim Zählen?',
       weg: `${x.t}: Größe ${x.g}, Zahlenwert ${x.z}, Einheit ${x.e}.` };
   } else if (art === 'e') {
     const andere = mische(EINHEITEN.filter(e => e !== x.e)).slice(0, 2);
@@ -304,11 +318,10 @@ function gGroesse() {
   } else {
     s = { frage: `<span class="satz"><b>${x.t}</b></span><span class="auftrag">Gib den Zahlenwert an.</span>`, optionen: mische([x.z, x.e, x.d, x.g]), loesung: x.z,
       falsch: [{ wert: x.e, hinweis: `${x.e} ist die Einheit. Der Zahlenwert ist die Zahl.` }, { wert: x.g, hinweis: `${x.g} ist die Größe. Der Zahlenwert ist die Zahl.` }],
-      hinweisFalsch: 'Der Zahlenwert ist die Zahl.', weg: `${x.t}: Größe ${x.g}, Zahlenwert ${x.z}, Einheit ${x.e}.` };
+      hinweisFalsch: 'Das ist ein Wort. Der Zahlenwert ist die Zahl.', weg: `${x.t}: Größe ${x.g}, Zahlenwert ${x.z}, Einheit ${x.e}.` };
   }
   s.eingabe = 'wahl'; s.layout = 'zwei';
-  const name = { g: 'Größe', e: 'Einheit', z: 'Zahlenwert' }[art];
-  return { typ: 'groesse', kann: 1, thema: 'groessen', punkte: 1, id: `groesse|${art}|${x.t}`, kurz: `${x.t}: ${name}?`, loesungText: s.loesung, schritte: [s] };
+    return { typ: 'groesse', kann: 1, thema: 'groessen', punkte: 1, id: `groesse|${art}|${x.t}`, kurz: `${x.t}: Gib ${art === 'e' ? 'die Einheit' : art === 'g' ? 'die Größe' : 'den Zahlenwert'} an.`, loesungText: s.loesung, schritte: [s] };
 }
 const SAETZE = [
   { vor: 'Nimm', z: '300', k: 'g', e: 'Gramm', nach: 'Mehl', g: 'Masse', tipp: 'Mehl wiegt man.' },
@@ -325,19 +338,19 @@ function gEinheitFehlt() {
   const x = wahl(SAETZE), r = zufall(), art = r < 0.55 ? 'e' : r < 0.75 ? 'z' : 'n';
   const ganz = satzAus(x.vor, x.z, x.k, x.nach);
   const satz = art === 'e' ? satzAus(x.vor, x.z, x.nach) : art === 'z' ? satzAus(x.vor, x.e, x.nach) : ganz;
-  const loesung = { e: 'die Einheit', z: 'der Zahlenwert', n: 'Es fehlt nichts' }[art];
+  const loesung = { e: 'Die Einheit fehlt.', z: 'Der Zahlenwert fehlt.', n: 'Es fehlt nichts.' }[art];
   const s = { eingabe: 'wahl', layout: 'liste', frage: `<span class="satz">„${satz}“</span><span class="auftrag">Gib an, was fehlt.</span>`,
-    optionen: ['die Einheit', 'der Zahlenwert', 'Es fehlt nichts'], loesung, falsch: [],
+    optionen: ['Die Einheit fehlt.', 'Der Zahlenwert fehlt.', 'Es fehlt nichts.'], loesung, falsch: [],
     hinweisFalsch: 'Suche zuerst die Zahl. Suche dann die Einheit hinter der Zahl.',
-    weg: art === 'n' ? `Zahlenwert ${x.z} und Einheit ${x.k} stehen da.` : `Richtig heißt der Satz: „${ganz}“` };
-  return { typ: 'fehlt', kann: 2, thema: 'groessen', punkte: 1, id: `fehlt|${art}|${ganz}`, kurz: `„${satz}“ Was fehlt?`, loesungText: loesung, schritte: [s] };
+    weg: art === 'n' ? `Der Zahlenwert ${x.z} und die Einheit ${x.k} stehen im Satz.` : `Richtig heißt der Satz: „${ganz}“` };
+  return { typ: 'fehlt', kann: 2, thema: 'groessen', punkte: 1, id: `fehlt|${art}|${ganz}`, kurz: `„${satz}“ Gib an, was fehlt.`, loesungText: loesung, schritte: [s] };
 }
 function gEinheitWahl() {
   const x = wahl(SAETZE), satz = satzAus(x.vor, x.z, '▢', x.nach);
   const s = { eingabe: 'wahl', layout: 'zwei', frage: `<span class="satz">„${satz}“</span><span class="auftrag">Wähle die richtige Einheit.</span>`,
     optionen: ['g', 'ml', 'cm', 'min'], loesung: x.k, falsch: [],
-    hinweisFalsch: `${x.tipp} Die Größe ist die ${x.g}.`, weg: `„${satzAus(x.vor, x.z, x.k, x.nach)}“ Größe: ${x.g}.` };
-  return { typ: 'einheit', kann: 2, thema: 'groessen', punkte: 1, id: `einheit|${satz}`, kurz: `„${satz}“ Einheit?`, loesungText: x.k, schritte: [s] };
+    hinweisFalsch: `${x.tipp} Die Größe ist die ${x.g}.`, weg: `Richtig heißt der Satz: „${satzAus(x.vor, x.z, x.k, x.nach)}“ Die Größe ist die ${x.g}.` };
+  return { typ: 'einheit', kann: 2, thema: 'groessen', punkte: 1, id: `einheit|${satz}`, kurz: `„${satz}“ Wähle die Einheit.`, loesungText: x.k, schritte: [s] };
 }
 
 // ---------- Preis, Erlös, Kosten, Gewinn (Kann 3 und 4) ----------
@@ -360,9 +373,9 @@ const WORTSAETZE = [
 function gWort() {
   const [satz, wort] = wahl(WORTSAETZE);
   const s = { eingabe: 'wahl', layout: 'zwei', frage: `<span class="satz">${satz} <i class="lk"></i>.</span><span class="auftrag">Ergänze das Wort.</span>`,
-    optionen: WOERTER.slice(), loesung: wort, falsch: WOERTER.filter(w => w !== wort).map(w => ({ wert: w, hinweis: ERKLAERT[w] })),
+    optionen: WOERTER.slice(), loesung: wort, falsch: WOERTER.filter(w => w !== wort).map(w => ({ wert: w, hinweis: `${w} passt hier nicht. ${ERKLAERT[w]}` })),
     hinweisFalsch: ERKLAERT[wort], weg: ERKLAERT[wort] };
-  return { typ: 'wort', kann: 3, thema: 'geld', punkte: 1, id: `wort|${satz}`, kurz: `${satz} …`, loesungText: wort, schritte: [s] };
+  return { typ: 'wort', kann: 3, thema: 'geld', punkte: 1, id: `wort|${satz}`, kurz: `${satz} … Ergänze das Wort.`, loesungText: wort, schritte: [s] };
 }
 const WAREN = [
   { pl: 'Stück Kuchen', ein: 'ein Stück' }, { pl: 'Waffeln', ein: 'eine Waffel' }, { pl: 'Becher Kakao', ein: 'einen Becher' },
@@ -393,21 +406,27 @@ function gErloes() {
 }
 
 // ---------- Zuordnungen (Kann 5, 6, 7) ----------
-const JD_PROP = [['Flaschen Saft wir kaufen', 'Kosten haben wir'], ['Brote wir kaufen', 'Kosten haben wir'], ['Kilogramm Äpfel wir kaufen', 'Kosten haben wir'],
-  ['Waffeln wir verkaufen', 'Geld bekommen wir'], ['Stunden wir arbeiten', 'Geld bekommen wir']];
-const JD_ANTI = [['Personen helfen', 'Zeit brauchen sie'], ['Waffeleisen wir haben', 'Backzeit brauchen wir'], ['Pumpen arbeiten', 'Zeit brauchen sie'], ['Maler arbeiten', 'Zeit brauchen sie']];
+const JD_PROP = [['Flaschen Saft wir kaufen', 'Kosten haben wir', 'Mehr Flaschen kosten mehr Geld. Weniger Flaschen kosten weniger Geld.'],
+  ['Brote wir kaufen', 'Kosten haben wir', 'Mehr Brote kosten mehr Geld. Weniger Brote kosten weniger Geld.'],
+  ['Kilogramm Äpfel wir kaufen', 'Kosten haben wir', 'Mehr Äpfel kosten mehr Geld. Weniger Äpfel kosten weniger Geld.'],
+  ['Waffeln wir verkaufen', 'Geld bekommen wir', 'Für mehr Waffeln bekommen wir mehr Geld. Für weniger Waffeln bekommen wir weniger Geld.'],
+  ['Stunden wir arbeiten', 'Geld bekommen wir', 'Für mehr Stunden Arbeit bekommen wir mehr Geld. Für weniger Stunden bekommen wir weniger Geld.']];
+const JD_ANTI = [['Personen helfen', 'Zeit brauchen sie', 'Mehr Personen brauchen weniger Zeit. Weniger Personen brauchen mehr Zeit.'],
+  ['Waffeleisen wir haben', 'Backzeit brauchen wir', 'Mit mehr Waffeleisen geht das Backen schneller. Mit weniger Waffeleisen dauert es länger.'],
+  ['Pumpen arbeiten', 'Zeit brauchen sie', 'Mehr Pumpen brauchen weniger Zeit. Weniger Pumpen brauchen mehr Zeit.'],
+  ['Maler arbeiten', 'Zeit brauchen sie', 'Mehr Maler brauchen weniger Zeit. Weniger Maler brauchen mehr Zeit.']];
 function jeDesto() {
-  const p = zufall() < 0.5, [a, b] = wahl(p ? JD_PROP : JD_ANTI), erst = wahl(['mehr', 'weniger']);
+  const p = zufall() < 0.5, [a, b, tipp] = wahl(p ? JD_PROP : JD_ANTI), erst = wahl(['mehr', 'weniger']);
   const zweit = p ? erst : (erst === 'mehr' ? 'weniger' : 'mehr');
-  return { p, a, b, erst, zweit, satz: `Je ${erst} ${a}, desto ${zweit} ${b}.`, luecke: `Je ${erst} ${a}, desto <i class="lk"></i> ${b}.` };
+  return { p, a, b, tipp, erst, zweit, satz: `Je ${erst} ${a}, desto ${zweit} ${b}.`, luecke: `Je ${erst} ${a}, desto <i class="lk"></i> ${b}.` };
 }
 function gJeDesto() {
   const x = jeDesto();
   const s = { eingabe: 'wahl', layout: 'zwei', frage: `<span class="satz">${x.luecke}</span><span class="auftrag">Ergänze „mehr“ oder „weniger“.</span>`,
     optionen: ['mehr', 'weniger'], loesung: x.zweit, falsch: [],
-    hinweisFalsch: x.p ? 'Stell dir die Sache vor. Hier gilt: mehr ergibt mehr, weniger ergibt weniger.' : 'Stell dir die Sache vor. Hier gilt: mehr ergibt weniger, weniger ergibt mehr.',
+    hinweisFalsch: x.tipp,
     weg: x.satz };
-  return { typ: 'jedesto', kann: 5, thema: 'zuordnungen', punkte: 1, id: `jd|${x.satz}`, kurz: x.satz.replace(`desto ${x.zweit}`, 'desto …'), loesungText: x.zweit, schritte: [s] };
+  return { typ: 'jedesto', kann: 5, thema: 'zuordnungen', punkte: 1, id: `jd|${x.satz}`, kurz: x.satz.replace(`desto ${x.zweit}`, 'desto …'), loesungText: `desto ${x.zweit}`, schritte: [s] };
 }
 // Dinge für proportionale und antiproportionale Zuordnungen
 const PROP = [
@@ -455,8 +474,8 @@ function tabDs(d, stufe, aktiv) {
   const p = d.art === 'p';
   return tab({ kl: d.kl, kr: d.kr, aktiv,
     z: [[d.n1, mitU(d.v1, d)], [1, stufe >= 1 ? mitU(d.m, d) : ''], [d.n2, stufe >= 2 ? mitU(d.v2, d) : '']],
-    opL: ['', `: ${d.n1} ↓`, `· ${d.n2} ↓`],
-    opR: ['', stufe >= 1 ? `↓ ${p ? ':' : '·'} ${d.n1}` : '', stufe >= 2 ? `↓ ${p ? '·' : ':'} ${d.n2}` : ''] });
+    opL: ['', `: ${d.n1}`, `· ${d.n2}`],
+    opR: ['', stufe >= 1 ? `${p ? ':' : '·'} ${d.n1}` : '', stufe >= 2 ? `${p ? '·' : ':'} ${d.n2}` : ''] });
 }
 const wegDs = d => d.art === 'p'
   ? `1 ${d.ks}: ${d.v1} € : ${d.n1} = ${d.m} €. ${d.n2} ${d.kl}: ${d.m} € · ${d.n2} = ${d.v2} €.`
@@ -471,19 +490,19 @@ function gArt() {
     const halb = zufall() < 0.35, x = wahl(p ? PROP : ANTI), wie = halb ? 'Halb' : 'Doppelt';
     const satz = p ? `${wie} so viele ${x.kopf} kosten ${halb ? 'halb' : 'doppelt'} so viel Geld.` : `${wie} so viele ${x.pl} brauchen ${halb ? 'doppelt' : 'halb'} so viel Zeit.`;
     frage = `<span class="satz">${satz}</span>`; kurz = satz;
-    hinweis = p ? 'Lies genau: Beide Größen ändern sich gleich.' : 'Lies genau: Eine Größe wird mehr, die andere wird weniger.';
-    weg = p ? 'Beide ändern sich gleich: proportional.' : 'Eine wird mehr, die andere weniger: antiproportional.';
+    hinweis = p ? 'Lies den Satz genau: Beide Größen ändern sich gleich.' : 'Lies den Satz genau: Eine Größe wird mehr, die andere Größe wird weniger.';
+    weg = p ? 'Beide Größen ändern sich gleich: proportional.' : 'Eine Größe wird mehr, die andere wird weniger: antiproportional.';
   } else if (r < 0.75) {
     const d = neuDs(p ? 'p' : 'a', d => (d.art === 'p' || d.v1 % 2 === 0) && !gesperrt(2 * d.n1, d.art === 'p' ? 2 * d.v1 : d.v1 / 2));
     const v2 = p ? 2 * d.v1 : d.v1 / 2; paare = [[d.n1, d.v1], [2 * d.n1, v2]];
     bild = tab({ kl: d.kl, kr: d.kr, z: [[d.n1, mitU(d.v1, d)], [2 * d.n1, mitU(v2, d)]] });
-    frage = 'Sieh dir die Tabelle an.'; kurz = `${d.kl} ${d.n1} → ${mitU(d.v1, d)}, ${2 * d.n1} → ${mitU(v2, d)}`;
-    hinweis = `Links wird die Zahl doppelt so groß. Sieh rechts: Wird die Zahl größer oder kleiner?`;
+    frage = 'Sieh dir die Tabelle an.'; kurz = `Tabelle ${d.kl} und ${d.kr}: ${d.n1} → ${mitU(d.v1, d)}, ${2 * d.n1} → ${mitU(v2, d)}`;
+    hinweis = 'Links wird die Zahl doppelt so groß. Sieh nach rechts: Wird die Zahl dort größer oder kleiner?';
     weg = p ? 'Links mal 2, rechts mal 2: proportional.' : 'Links mal 2, rechts geteilt durch 2: antiproportional.';
   } else {
     const x = jeDesto(); while (x.p !== p) Object.assign(x, jeDesto());
     frage = `<span class="satz">${x.satz}</span>`; kurz = x.satz;
-    hinweis = p ? 'Lies genau: mehr ergibt mehr, weniger ergibt weniger.' : 'Lies genau: mehr ergibt weniger, weniger ergibt mehr.';
+    hinweis = x.tipp;
     weg = p ? 'Mehr ergibt mehr: proportional.' : 'Mehr ergibt weniger: antiproportional.';
   }
   const s = { eingabe: 'wahl', layout: 'liste', frage: `${frage}<span class="auftrag">Entscheide: proportional oder antiproportional.</span>`, bild,
@@ -501,17 +520,17 @@ function gTabelle() {
     const k1 = f[1] / f[0], k2 = f[2] / f[0];
     const z = (a, b) => [[f[0], `${v[0]} ${u}`], [f[1], a], [f[2], b]];
     const base = { kl, kr: p ? 'Kosten' : 'Zeit' };
-    const tipp = k => p ? `Links: ${f[0]} mal ${k}. Mehr ${kl} kosten mehr: rechts auch mal ${k}.` : `Links: ${f[0]} mal ${k}. Mehr ${kl} brauchen weniger Zeit: rechts geteilt durch ${k}.`;
+    const tipp = k => p ? `Links rechnest du ${f[0]} mal ${k}. Mehr ${kl} kosten mehr Geld. Rechne rechts auch mal ${k}.` : `Links rechnest du ${f[0]} mal ${k}. Mehr ${kl} brauchen weniger Zeit. Rechne rechts geteilt durch ${k}.`;
     const falschBei = j => [{ wert: p ? v[0] / (f[j] / f[0]) : v[0] * (f[j] / f[0]), hinweis: tipp(f[j] / f[0]) }];
-    const s1 = { eingabe: 'zahl', einheit: u, frage: 'Ergänze die Tabelle: das gelbe Feld.', bild: tab({ ...base, z: z('', ''), aktiv: 'r1' }), loesung: v[1], falsch: falschBei(1), hinweisFalsch: tipp(k1),
+    const s1 = { eingabe: 'zahl', einheit: u, frage: 'Ergänze das gelbe Feld in der Tabelle.', bild: tab({ ...base, z: z('', ''), aktiv: 'r1' }), loesung: v[1], falsch: falschBei(1), hinweisFalsch: tipp(k1),
       weg: p ? `${v[0]} ${u} · ${k1} = ${v[1]} ${u}` : `${v[0]} ${u} : ${k1} = ${v[1]} ${u}` };
-    const s2 = { eingabe: 'zahl', einheit: u, frage: 'Ergänze die Tabelle: das gelbe Feld.', bild: tab({ ...base, z: z(`${v[1]} ${u}`, ''), aktiv: 'r2' }), loesung: v[2], falsch: falschBei(2), hinweisFalsch: tipp(k2),
+    const s2 = { eingabe: 'zahl', einheit: u, frage: 'Ergänze das gelbe Feld in der Tabelle.', bild: tab({ ...base, z: z(`${v[1]} ${u}`, ''), aktiv: 'r2' }), loesung: v[2], falsch: falschBei(2), hinweisFalsch: tipp(k2),
       weg: p ? `${v[0]} ${u} · ${k2} = ${v[2]} ${u}` : `${v[0]} ${u} : ${k2} = ${v[2]} ${u}` };
     const fertig = tab({ ...base, z: z(`${v[1]} ${u}`, `${v[2]} ${u}`) });
-    const s3 = { eingabe: 'wahl', layout: 'liste', frage: 'Entscheide: proportional oder antiproportional.', bild: fertig, optionen: PA.slice(), loesung: p ? PA[0] : PA[1], falsch: [],
-      hinweisFalsch: 'Sieh dir die Zahlen an: Links werden sie größer. Und rechts?', weg: p ? 'Mehr ergibt mehr: proportional.' : 'Mehr ergibt weniger: antiproportional.' };
+    const s3 = { eingabe: 'wahl', layout: 'liste', frage: 'Die Tabelle ist fertig.<span class="auftrag">Entscheide: proportional oder antiproportional.</span>', bild: fertig, optionen: PA.slice(), loesung: p ? PA[0] : PA[1], falsch: [],
+      hinweisFalsch: 'Sieh dir die Zahlen an: Links werden die Zahlen größer. Werden sie rechts auch größer?', weg: p ? 'Mehr ergibt mehr: proportional.' : 'Mehr ergibt weniger: antiproportional.' };
     return { typ: 'tabelle', kann: 7, thema: 'zuordnungen', punkte: 2, id: `tabelle|${kl}|${f.join()}|${v[0]}`,
-      kurz: `${kl} ${f[0]} → ${v[0]} ${u}, ${f[1]} → ?, ${f[2]} → ?`, loesungText: `${v[1]} ${u}, ${v[2]} ${u}, ${s3.loesung}`,
+      kurz: `Tabelle ${kl} und ${p ? 'Kosten' : 'Zeit'}: ${f[0]} → ${v[0]} ${u}, ${f[1]} → ?, ${f[2]} → ?`, loesungText: `${v[1]} ${u}, ${v[2]} ${u}, ${s3.loesung}`,
       weg: `${f[1]} → ${v[1]} ${u}, ${f[2]} → ${v[2]} ${u}: ${s3.loesung}`, bildFertig: fertig, schritte: [s1, s2, s3], paare: f.map((n, j) => [n, v[j]]), daten: { p, f, v } };
   }
   return gJeDesto();
@@ -532,7 +551,7 @@ function gAnlegen() {
   };
   const text = `${d.satz} ${d.frage}`;
   const stand = { kl: '', kr: '', l0: '', r0: '', l1: '', l2: '' };
-  const bildVon = aktiv => tab({ kl: stand.kl, kr: stand.kr, aktiv, z: [[stand.l0, stand.r0], [stand.l1, ''], [stand.l2, '?']] });
+  const bildVon = (aktiv, pfeile) => tab({ kl: stand.kl, kr: stand.kr, aktiv, opL: pfeile ? [] : undefined, z: [[stand.l0, stand.r0], [stand.l1, ''], [stand.l2, '?']] });
   const schritte = [];
   let rest = alle.slice();
   for (const k of reihen) {
@@ -540,23 +559,23 @@ function gAnlegen() {
       bild: bildVon(k), optionen: rest.slice(), loesung: soll[k], falsch: [], hinweisFalsch: tipps[k], weg: '' });
     stand[k] = soll[k]; rest = rest.filter(x => x !== soll[k]);
   }
-  const fertig = bildVon(null);
+  const fertig = bildVon(null, true);
   return { typ: 'anlegen', kann: 8, thema: 'dreisatz', punkte: 2, id: `anlegen|${d.kl}|${d.n1}|${d.v1}|${d.n2}`, kurz: `Tabelle anlegen: ${text}`,
-    loesungText: `${d.kl} | ${d.kr}: ${d.n1} | ${mitU(d.v1, d)}, 1 | …, ${d.n2} | ?`, weg: 'Zwei Spalten mit Wörtern, drei Zeilen, in der mittleren Zeile eine 1.', bildFertig: fertig, schritte, paare: [[d.n1, d.v1]], daten: d };
+    loesungText: `Spalten: ${d.kl} und ${d.kr}. Zeilen: ${d.n1} und ${mitU(d.v1, d)}, dann 1, dann ${d.n2}.`, weg: 'Zwei Spalten mit Wörtern, drei Zeilen, in der mittleren Zeile eine 1, außen die Pfeile.', bildFertig: fertig, schritte, paare: [[d.n1, d.v1]], daten: d };
 }
 function gDreisatz(art) {
   const d = neuDs(art), p = art === 'p', text = `${d.satz} ${d.frage}`;
   const s0 = { eingabe: 'wahl', layout: 'liste', frage: `${text}<span class="auftrag">Entscheide zuerst: proportional oder antiproportional.</span>`, bild: tabDs(d, 0, null),
     optionen: PA.slice(), loesung: p ? PA[0] : PA[1], falsch: [], hinweisFalsch: ueberlege(d), weg: jeSatz(d) };
   const s1 = { eingabe: 'zahl', einheit: d.u, frage: `${text}<span class="auftrag">Berechne ${d.was} für 1 ${d.ks}.</span>`, bild: tabDs(d, 0, 'r1'), loesung: d.m,
-    falsch: p ? [{ wert: d.v1 * d.n1, hinweis: `1 ${d.ks} kostet weniger als ${d.n1} ${d.kl}. Rechne geteilt durch ${d.n1}.` }, { wert: d.v1 - d.n1, hinweis: `Nicht minus. Rechne geteilt durch ${d.n1}.` }]
-      : [{ wert: d.v1 / d.n1, hinweis: `1 ${d.ks} braucht mehr Zeit als ${d.n1} ${d.kl}. Rechne umgekehrt: mal ${d.n1}.` }, { wert: d.v1 + d.n1, hinweis: `Nicht plus. Rechne mal ${d.n1}.` }],
-    hinweisFalsch: p ? `Links: geteilt durch ${d.n1}. Rechts rechnest du gleich: ${d.v1} geteilt durch ${d.n1}.` : `Links: geteilt durch ${d.n1}. Rechts rechnest du umgekehrt: ${d.v1} mal ${d.n1}.`,
+    falsch: p ? [{ wert: d.v1 * d.n1, hinweis: `1 ${d.ks} kostet weniger als ${d.n1} ${d.kl}. Rechne geteilt durch ${d.n1}.` }, { wert: d.v1 - d.n1, hinweis: `Rechne nicht minus. Rechne geteilt durch ${d.n1}.` }]
+      : [{ wert: d.v1 / d.n1, hinweis: `1 ${d.ks} braucht mehr Zeit als ${d.n1} ${d.kl}. Rechne umgekehrt: mal ${d.n1}.` }, { wert: d.v1 + d.n1, hinweis: `Rechne nicht plus. Rechne mal ${d.n1}.` }],
+    hinweisFalsch: p ? `Links rechnest du geteilt durch ${d.n1}. Rechts rechnest du gleich: ${d.v1} geteilt durch ${d.n1}.` : `Links rechnest du geteilt durch ${d.n1}. Rechts rechnest du umgekehrt: ${d.v1} mal ${d.n1}.`,
     weg: p ? `${d.v1} € : ${d.n1} = ${d.m} €` : `${d.v1} min · ${d.n1} = ${d.m} min` };
   const s2 = { eingabe: 'zahl', einheit: d.u, frage: `${text}<span class="auftrag">Berechne ${d.was} für ${d.n2} ${d.kl}.</span>`, bild: tabDs(d, 1, 'r2'), loesung: d.v2,
-    falsch: p ? [{ wert: d.m / d.n2, hinweis: `${d.n2} ${d.kl} kosten mehr als 1 ${d.ks}. Rechne mal ${d.n2}.` }, { wert: d.v1 * d.n2, hinweis: `Rechne mit der mittleren Zeile: ${d.m} mal ${d.n2}.` }]
-      : [{ wert: d.m * d.n2, hinweis: `${d.n2} ${d.kl} brauchen weniger Zeit als 1 ${d.ks}. Rechne umgekehrt: geteilt durch ${d.n2}.` }, { wert: d.v1 / d.n2, hinweis: `Rechne mit der mittleren Zeile: ${d.m} geteilt durch ${d.n2}.` }],
-    hinweisFalsch: p ? `Links: mal ${d.n2}. Rechts rechnest du gleich: ${d.m} mal ${d.n2}.` : `Links: mal ${d.n2}. Rechts rechnest du umgekehrt: ${d.m} geteilt durch ${d.n2}.`,
+    falsch: p ? [{ wert: d.m / d.n2, hinweis: `${d.n2} ${d.kl} kosten mehr als 1 ${d.ks}. Rechne mal ${d.n2}.` }, { wert: d.v1 * d.n2, hinweis: `Rechne mit der Zahl aus der mittleren Zeile: ${d.m} mal ${d.n2}.` }]
+      : [{ wert: d.m * d.n2, hinweis: `${d.n2} ${d.kl} brauchen weniger Zeit als 1 ${d.ks}. Rechne umgekehrt: geteilt durch ${d.n2}.` }, { wert: d.v1 / d.n2, hinweis: `Rechne mit der Zahl aus der mittleren Zeile: ${d.m} geteilt durch ${d.n2}.` }],
+    hinweisFalsch: p ? `Links rechnest du mal ${d.n2}. Rechts rechnest du gleich: ${d.m} mal ${d.n2}.` : `Links rechnest du mal ${d.n2}. Rechts rechnest du umgekehrt: ${d.m} geteilt durch ${d.n2}.`,
     weg: (p ? `${d.m} € · ${d.n2} = ${d.v2} €. ` : `${d.m} min : ${d.n2} = ${d.v2} min. `) + d.antwort };
   return { typ: p ? 'dsProp' : 'dsAnti', kann: p ? 9 : 10, thema: 'dreisatz', punkte: 3, id: `ds|${art}|${d.kl}|${d.n1}|${d.v1}|${d.n2}`, kurz: text,
     loesungText: `1 ${d.ks}: ${mitU(d.m, d)}, ${d.n2} ${d.kl}: ${mitU(d.v2, d)}`, weg: wegDs(d), bildFertig: tabDs(d, 2, null), schritte: [s0, s1, s2], paare: [[d.n1, d.v1]], daten: d };
@@ -565,14 +584,14 @@ function gDreisatz(art) {
 function gDreisatzAnzahl() {
   const d = neuDs('a', d => d.x === ANTI[0] && d.n2 > d.n1);
   const text = `${d.n1} Personen brauchen für eine Arbeit ${d.v1} Minuten. Alle arbeiten gleich schnell. Die Arbeit soll in ${d.v2} Minuten fertig sein. Berechne die Anzahl der Personen.`;
-  const t = (mitte, unten, aktiv) => tab({ kl: 'Personen', kr: 'Zeit', aktiv, z: [[d.n1, `${d.v1} min`], [1, mitte], [unten, `${d.v2} min`]], opL: ['', `: ${d.n1} ↓`, ''], opR: ['', mitte ? `↓ · ${d.n1}` : '', ''] });
+  const t = (mitte, unten, aktiv) => tab({ kl: 'Personen', kr: 'Zeit', aktiv, z: [[d.n1, `${d.v1} min`], [1, mitte], [unten, `${d.v2} min`]], opL: ['', `: ${d.n1}`, ''], opR: ['', mitte ? `· ${d.n1}` : '', ''] });
   const s0 = { eingabe: 'wahl', layout: 'liste', frage: `${text}<span class="auftrag">Entscheide zuerst: proportional oder antiproportional.</span>`, bild: t('', '?', null),
     optionen: PA.slice(), loesung: PA[1], falsch: [], hinweisFalsch: 'Überlege: Die Arbeit soll schneller fertig sein. Braucht man dann mehr Personen oder weniger?', weg: 'Je weniger Zeit, desto mehr Personen: antiproportional.' };
   const s1 = { eingabe: 'zahl', einheit: 'min', frage: `${text}<span class="auftrag">Berechne zuerst die Zeit für 1 Person.</span>`, bild: t('', '?', 'r1'), loesung: d.m,
     falsch: [{ wert: d.v1 / d.n1, hinweis: `1 Person braucht mehr Zeit als ${d.n1} Personen. Rechne umgekehrt: mal ${d.n1}.` }],
-    hinweisFalsch: `Links: geteilt durch ${d.n1}. Rechts rechnest du umgekehrt: ${d.v1} mal ${d.n1}.`, weg: `${d.v1} min · ${d.n1} = ${d.m} min` };
+    hinweisFalsch: `Links rechnest du geteilt durch ${d.n1}. Rechts rechnest du umgekehrt: ${d.v1} mal ${d.n1}.`, weg: `${d.v1} min · ${d.n1} = ${d.m} min` };
   const s2 = { eingabe: 'zahl', einheit: 'Personen', frage: `${text}<span class="auftrag">Berechne die Anzahl der Personen für ${d.v2} Minuten.</span>`, bild: t(`${d.m} min`, '', 'l2'), loesung: d.n2,
-    falsch: [{ wert: d.m - d.v2, hinweis: `Nicht minus. Rechts: ${d.m} geteilt durch welche Zahl ist ${d.v2}?` }],
+    falsch: [{ wert: d.m - d.v2, hinweis: `Rechne nicht minus. ${d.m} geteilt durch welche Zahl ist ${d.v2}?` }],
     hinweisFalsch: `1 Person braucht ${d.m} Minuten. Rechne ${d.m} geteilt durch ${d.v2}.`, weg: `${d.m} : ${d.v2} = ${d.n2}. Für ${d.v2} Minuten braucht man ${d.n2} Personen.` };
   return { typ: 'dsAnzahl', kann: 10, thema: 'dreisatz', punkte: 3, id: `dsanz|${d.n1}|${d.v1}|${d.v2}`, kurz: text,
     loesungText: `1 Person: ${d.m} min, ${d.v2} min: ${d.n2} Personen`, weg: `1 Person: ${d.v1} min · ${d.n1} = ${d.m} min. ${d.m} : ${d.v2} = ${d.n2} Personen.`,
@@ -582,21 +601,21 @@ function gAntwortsatz() {
   let frage, bild = '', richtig, falsch, kurz, paare = [];
   if (zufall() < 0.3) {
     const x = neuErloes(); paare = [[x.n, x.p]];
-    frage = `${x.n} ${x.w.pl}, Preis ${x.p} €. Die Rechnung: <b>${x.n} · ${x.p} € = ${x.E} €</b>`; kurz = `Antwortsatz zu ${x.n} · ${x.p} € = ${x.E} €`;
+    frage = `Eine Klasse verkauft ${x.n} ${x.w.pl}. Der Preis für ${x.w.ein} ist ${x.p} €. Die Rechnung für den Erlös ist: <b>${x.n} · ${x.p} € = ${x.E} €</b>`; kurz = `Wähle den Antwortsatz zur Rechnung ${x.n} · ${x.p} € = ${x.E} €.`;
     richtig = `Der Erlös ist ${x.E} €.`;
     falsch = [{ wert: String(x.E), hinweis: 'Das ist nur eine Zahl. Ein Antwortsatz ist ein Satz mit Zahl und Einheit.' },
-      { wert: `Der Erlös ist ${x.E}.`, hinweis: 'Die Einheit fehlt.' }, { wert: `Der Gewinn ist ${x.E} €.`, hinweis: 'Anzahl mal Preis ist der Erlös, nicht der Gewinn.' }];
+      { wert: `Der Erlös ist ${x.E}.`, hinweis: 'In diesem Satz fehlt die Einheit.' }, { wert: `Der Gewinn ist ${x.E} €.`, hinweis: 'Anzahl mal Preis ist der Erlös, nicht der Gewinn.' }];
   } else {
     const d = neuDs(zufall() < 0.5 ? 'p' : 'a'), p = d.art === 'p'; paare = [[d.n1, d.v1]];
-    frage = `${d.satz} ${d.frage}`; bild = tabDs(d, 2, null); kurz = `Antwortsatz zu: ${d.frage}`;
+    frage = `${d.satz} ${d.frage}`; bild = tabDs(d, 2, null); kurz = `Wähle den Antwortsatz: ${d.satz} ${d.frage}`;
     richtig = d.antwort;
     const ohne = p ? d.antwort.replace(' €.', '.') : d.antwort.replace(' Minuten.', '.');
     const andere = p ? d.antwort.replace(' €.', ' Minuten.') : d.antwort.replace(' Minuten.', ' €.');
     falsch = [{ wert: String(d.v2), hinweis: 'Das ist nur eine Zahl. Ein Antwortsatz ist ein Satz mit Zahl und Einheit.' },
-      { wert: ohne, hinweis: 'Die Einheit fehlt.' }, { wert: andere, hinweis: `Die Einheit ist falsch. ${p ? 'Kosten haben die Einheit €.' : 'Die Zeit hat die Einheit Minuten.'}` }];
+      { wert: ohne, hinweis: 'In diesem Satz fehlt die Einheit.' }, { wert: andere, hinweis: `In diesem Satz ist die Einheit falsch. ${p ? 'Kosten haben die Einheit €.' : 'Die Zeit hat die Einheit Minuten.'}` }];
   }
   const s = { eingabe: 'wahl', layout: 'liste', frage: `${frage}<span class="auftrag">Wähle den richtigen Antwortsatz.</span>`, bild,
-    optionen: mische([richtig, ...falsch.map(f => f.wert)]), loesung: richtig, falsch, hinweisFalsch: 'Ein Antwortsatz ist ein Satz mit Zahl und Einheit.', weg: 'Ein Satz mit Zahl und Einheit.' };
+    optionen: mische([richtig, ...falsch.map(f => f.wert)]), loesung: richtig, falsch, hinweisFalsch: 'Ein Antwortsatz ist ein Satz mit Zahl und Einheit.', weg: 'Der Antwortsatz ist ein ganzer Satz mit Zahl und Einheit.' };
   return { typ: 'antwortsatz', kann: 11, thema: 'dreisatz', punkte: 1, id: `antwort|${richtig}`, kurz, loesungText: richtig, schritte: [s], paare };
 }
 function gFehler() {
@@ -606,23 +625,23 @@ function gFehler() {
     if (p) {
       const x = wahl(PROP), e = zi(2, 9); v = n * e; falschWert = v * n; richtigWert = e;
       text = `${n} ${x.pl} kosten ${v} €. Eine Schülerin schreibt: <b>„1 ${x.sg} kostet ${falschWert} €.“</b>`;
-      opt = [`1 ${x.ks} kostet weniger als ${n} ${x.kopf}. Man muss geteilt rechnen.`, `1 ${x.ks} kostet mehr als ${n} ${x.kopf}. Die Rechnung stimmt.`, 'Die Einheit fehlt.'];
-      s2 = { eingabe: 'zahl', einheit: '€', frage: `${text}<span class="auftrag">Berechne richtig: die Kosten für 1 ${x.ks}.</span>`, loesung: richtigWert,
-        falsch: [{ wert: falschWert, hinweis: `Das ist die falsche Zahl. Rechne ${v} geteilt durch ${n}.` }], hinweisFalsch: `Rechne ${v} geteilt durch ${n}.`, weg: `${v} € : ${n} = ${e} €` };
+      opt = [`1 ${x.ks} kostet weniger als ${n} ${x.kopf}. Man muss geteilt rechnen.`, `1 ${x.ks} kostet mehr als ${n} ${x.kopf}. Die Rechnung stimmt.`, 'In dem Satz fehlt die Einheit.'];
+      s2 = { eingabe: 'zahl', einheit: '€', frage: `${text}<span class="auftrag">Berechne die richtigen Kosten für 1 ${x.ks}.</span>`, loesung: richtigWert,
+        falsch: [{ wert: falschWert, hinweis: `Das ist die falsche Zahl aus der Aufgabe. Rechne ${v} geteilt durch ${n}.` }], hinweisFalsch: `Rechne ${v} geteilt durch ${n}.`, weg: `${v} € : ${n} = ${e} €` };
       kurz = `${n} ${x.pl} kosten ${v} €. „1 ${x.sg} kostet ${falschWert} €.“`; weg = `1 ${x.ks} kostet weniger: ${v} € : ${n} = ${e} €.`;
     } else {
       const x = wahl(ANTI), w = zi(2, 10); v = n * w; falschWert = w; richtigWert = v * n;
       if (richtigWert > 150) continue;
       text = `${n} ${x.pl} brauchen für eine Arbeit ${v} Minuten. Ein Schüler schreibt: <b>„1 ${x.sg} braucht ${w} Minuten.“</b>`;
-      opt = [`1 ${x.sg} braucht mehr Zeit als ${n} ${x.pl}. Man muss mal rechnen.`, `1 ${x.sg} braucht weniger Zeit als ${n} ${x.pl}. Die Rechnung stimmt.`, 'Die Einheit fehlt.'];
-      s2 = { eingabe: 'zahl', einheit: 'min', frage: `${text}<span class="auftrag">Berechne richtig: die Zeit für 1 ${x.sg}.</span>`, loesung: richtigWert,
-        falsch: [{ wert: falschWert, hinweis: `Das ist die falsche Zahl. Rechne ${v} mal ${n}.` }], hinweisFalsch: `Rechne ${v} mal ${n}.`, weg: `${v} min · ${n} = ${richtigWert} min` };
+      opt = [`1 ${x.sg} braucht mehr Zeit als ${n} ${x.pl}. Man muss mal rechnen.`, `1 ${x.sg} braucht weniger Zeit als ${n} ${x.pl}. Die Rechnung stimmt.`, 'In dem Satz fehlt die Einheit.'];
+      s2 = { eingabe: 'zahl', einheit: 'min', frage: `${text}<span class="auftrag">Berechne die richtige Zeit für 1 ${x.sg}.</span>`, loesung: richtigWert,
+        falsch: [{ wert: falschWert, hinweis: `Das ist die falsche Zahl aus der Aufgabe. Rechne ${v} mal ${n}.` }], hinweisFalsch: `Rechne ${v} mal ${n}.`, weg: `${v} min · ${n} = ${richtigWert} min` };
       kurz = `${n} ${x.pl} brauchen ${v} Minuten. „1 ${x.sg} braucht ${w} Minuten.“`; weg = `1 ${x.sg} braucht mehr Zeit: ${v} min · ${n} = ${richtigWert} min.`;
     }
     if (gesperrt(n, v) || falschWert === richtigWert) continue;
     const s1 = { eingabe: 'wahl', layout: 'liste', frage: `${text}<span class="auftrag">Wähle den Satz, der den Fehler beschreibt.</span>`, optionen: mische(opt), loesung: opt[0],
       falsch: [{ wert: opt[1], hinweis: p ? 'Stell dir vor: Du kaufst nur ein Stück. Bezahlst du dann mehr oder weniger?' : 'Stell dir vor: Du arbeitest allein. Brauchst du dann mehr Zeit oder weniger?' },
-        { wert: opt[2], hinweis: 'Die Einheit steht da. Sieh dir die Zahlen an.' }], hinweisFalsch: 'Sieh dir die Zahlen an.', weg: opt[0] };
+        { wert: opt[2], hinweis: 'Die Einheit steht im Satz. Sieh dir die Zahlen an.' }], hinweisFalsch: 'Sieh dir die Zahlen an.', weg: opt[0] };
     return { typ: 'fehler', kann: 12, thema: 'dreisatz', punkte: 2, id: `fehler|${kurz}`, kurz, loesungText: `${richtigWert} ${p ? '€' : 'min'}`, weg, schritte: [s1, s2], paare: [[n, v]], daten: { p, n, v, falschWert, richtigWert } };
   }
   return gDreisatz('a');
