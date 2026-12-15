@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fallzeit aus dem Video</title>
+<!--
+  Messwerkzeug zum freien Fall, 11NF Physik, 15.12.2026.
+  Eigenes Video laden, Bild für Bild blättern, zwei Marken auf dem Zeitstrahl
+  setzen, Zeitdifferenz ablesen. Das Applet rechnet nichts zur Physik und
+  zeigt keine Lösung; es ist eine Stoppuhr mit Einzelbildschritt.
+
+  Eine Datei, kein Internet nötig: HTML, CSS und JavaScript zusammen, keine
+  Bibliothek, keine Web-Fonts. Das Video bleibt auf dem Gerät, es wird
+  nirgendwohin übertragen.
+
+  Der erste Skriptblock (id "kern") ist DOM-frei und wird von einem Node-Test
+  geladen. URL-Parameter für Screenshots und Tests:
+  ?src=<videodatei>&fps=<bildrate>&f=<zeitlupenfaktor>&m1=<bild>&m2=<bild>&n=<bild>
+-->
+<style>
+  :root {
+    --rot: #B01A15; --stahl: #35638A; --oliv: #71803C;
+    --grau: #B5B5B5; --text: #222;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--text); background: #fff; line-height: 1.45; }
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex;
+           flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+  header .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  main { max-width: 900px; margin: 0 auto; padding: 14px 18px 30px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  ol.schritte { margin: 12px 0 14px; padding-left: 22px; font-size: 16px; }
+  ol.schritte li { margin: 2px 0; }
+  button, .dateiknopf { font: inherit; font-size: 15px; padding: 8px 14px; border: 1px solid var(--stahl);
+           background: #fff; color: var(--stahl); cursor: pointer; border-radius: 0; min-height: 44px;
+           display: inline-flex; align-items: center; justify-content: center; }
+  button:hover, .dateiknopf:hover { background: var(--stahl); color: #fff; }
+  button:disabled { border-color: var(--grau); color: #999; background: #f3f3f0; cursor: default; }
+  button.m1 { border-color: var(--rot); color: var(--rot); }
+  button.m1:hover:not(:disabled) { background: var(--rot); color: #fff; }
+  button.m2 { border-color: var(--oliv); color: var(--oliv); }
+  button.m2:hover:not(:disabled) { background: var(--oliv); color: #fff; }
+  input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .dateizeile { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 8px 0 10px; }
+  .dateiname { font-size: 14px; color: #555; min-width: 0; overflow-wrap: anywhere; }
+
+  .buehne { background: #111; border: 1px solid var(--grau); display: flex; justify-content: center;
+            align-items: center; min-height: 200px; }
+  video { display: block; max-width: 100%; max-height: 62vh; background: #111; }
+  .leer { color: #bbb; font-size: 15px; padding: 60px 16px; text-align: center; }
+
+  .strahl { position: relative; height: 54px; margin: 14px 0 4px; touch-action: none; cursor: pointer;
+            user-select: none; -webkit-user-select: none; }
+  .strahl .bahn { position: absolute; left: 0; right: 0; top: 22px; height: 10px; background: #e8e8e3;
+                  border: 1px solid var(--grau); }
+  .strahl .spanne { position: absolute; top: 22px; height: 10px; background: rgba(53,99,138,.35); display: none; }
+  .strahl .zeiger { position: absolute; top: 12px; width: 2px; height: 30px; background: var(--text); margin-left: -1px; }
+  .strahl .marke { position: absolute; top: 4px; height: 46px; width: 0; border-left: 3px solid; margin-left: -1.5px; display: none; }
+  .strahl .marke span { position: absolute; top: -4px; left: 4px; font-size: 12px; font-weight: 700; }
+  .strahl .marke.m1 { border-color: var(--rot); color: var(--rot); }
+  .strahl .marke.m2 { border-color: var(--oliv); color: var(--oliv); }
+  .strahl .marke.m2 span { left: auto; right: 4px; }
+  .skala { display: flex; justify-content: space-between; font-size: 12px; color: #777; }
+
+  .knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  .knoepfe button { flex: 1 1 86px; min-width: 0; }
+  .knoepfe.marken button { flex: 1 1 180px; }
+
+  .werte { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 6px; }
+  .werte > * { min-width: 0; }
+  .wert { border: 1px solid var(--grau); padding: 8px 10px; }
+  .wert .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  .wert .z { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wert .u { font-size: 13px; color: #555; }
+  .wert.m1 { border-left: 4px solid var(--rot); cursor: pointer; }
+  .wert.m2 { border-left: 4px solid var(--oliv); cursor: pointer; }
+  .ergebnis { border: 2px solid var(--stahl); padding: 10px 12px; margin: 10px 0; }
+  .ergebnis .k { color: #777; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  .ergebnis .z { font-size: 30px; font-weight: 700; color: var(--stahl); font-variant-numeric: tabular-nums; }
+  .ergebnis .u { font-size: 14px; color: #555; }
+
+  .einst { border-top: 1px solid var(--grau); margin-top: 16px; padding-top: 10px; display: flex;
+           flex-wrap: wrap; gap: 10px 26px; align-items: center; font-size: 15px; }
+  .einst label { display: flex; align-items: center; gap: 8px; min-height: 44px; flex-wrap: wrap; }
+  .einst input[type=number], .einst select { font: inherit; padding: 6px 8px; border: 1px solid var(--grau);
+           border-radius: 0; min-height: 40px; width: 92px; background: #fff; }
+  .einst select { width: auto; max-width: 100%; }
+  .hinweis { font-size: 13px; color: #555; margin: 6px 0 0; }
+  .fehler { color: var(--rot); font-size: 15px; margin: 8px 0; display: none; }
+
+  @media (max-width: 560px) {
+    main { padding: 10px 12px 24px; }
+    .werte { grid-template-columns: 1fr 1fr; }
+    .werte .wert.akt { grid-column: 1 / -1; }
+    .ergebnis .z { font-size: 26px; }
+    /* Handy: Einzelbildschritte nebeneinander unter dem Daumen */
+    .knoepfe:not(.marken) button { flex: 1 1 40%; }
+    #spiel { order: 0; flex-basis: 100%; }
+    #zurueck1 { order: 1; } #vor1 { order: 2; }
+    #zurueck10 { order: 3; } #vor10 { order: 4; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="k">Fach</span>Physik</div>
+  <div><span class="k">Klasse</span>11NF</div>
+  <div><span class="k">Thema</span>Freier Fall</div>
+  <div><span class="k">Werkzeug</span>Zeitmessung am Video</div>
+</header>
+<main>
+  <h1>Fallzeit aus dem Video</h1>
+  <ol class="schritte">
+    <li>Wähle dein Video vom Fallversuch aus.</li>
+    <li>Gehe Bild für Bild zum Loslassen und setze dort Marke&nbsp;1.</li>
+    <li>Gehe Bild für Bild zum Auftreffen und setze dort Marke&nbsp;2.</li>
+    <li>Lies die Zeitdifferenz ab und notiere sie mit der Ablesegenauigkeit.</li>
+  </ol>
+
+  <div class="dateizeile">
+    <label class="dateiknopf" for="datei">Video wählen</label>
+    <input type="file" id="datei" accept="video/*">
+    <span class="dateiname" id="dateiname">Noch kein Video geladen.</span>
+  </div>
+  <p class="fehler" id="fehler"></p>
+
+  <div class="buehne">
+    <div class="leer" id="leer">Hier erscheint dein Video.</div>
+    <video id="video" playsinline muted preload="auto" style="display:none"></video>
+  </div>
+
+  <div class="strahl" id="strahl" aria-label="Zeitstrahl">
+    <div class="bahn"></div>
+    <div class="spanne" id="spanne"></div>
+    <div class="marke m1" id="marke1"><span>1</span></div>
+    <div class="marke m2" id="marke2"><span>2</span></div>
+    <div class="zeiger" id="zeiger" style="left:0"></div>
+  </div>
+  <div class="skala"><span>0 s</span><span id="skalaEnde">–</span></div>
+
+  <div class="knoepfe">
+    <button id="zurueck10" disabled>« 10 Bilder</button>
+    <button id="zurueck1" disabled>‹ 1 Bild</button>
+    <button id="spiel" disabled>▶ Abspielen</button>
+    <button id="vor1" disabled>1 Bild ›</button>
+    <button id="vor10" disabled>10 Bilder »</button>
+  </div>
+  <div class="knoepfe marken">
+    <button class="m1" id="setze1" disabled>Marke 1 hier setzen</button>
+    <button class="m2" id="setze2" disabled>Marke 2 hier setzen</button>
+  </div>
+
+  <div class="werte">
+    <div class="wert akt"><span class="k">Aktuelles Bild</span>
+      <span class="z" id="aktZeit">–</span> <span class="u" id="aktBild"></span></div>
+    <div class="wert m1" id="feld1" title="Zu Marke 1 springen"><span class="k">Marke 1</span>
+      <span class="z" id="zeit1">–</span> <span class="u" id="bild1"></span></div>
+    <div class="wert m2" id="feld2" title="Zu Marke 2 springen"><span class="k">Marke 2</span>
+      <span class="z" id="zeit2">–</span> <span class="u" id="bild2"></span></div>
+  </div>
+
+  <div class="ergebnis">
+    <span class="k">Zeitdifferenz zwischen den Marken</span>
+    <span class="z" id="delta">Δt = –</span>
+    <div class="u" id="deltaInfo">Setze beide Marken.</div>
+  </div>
+
+  <div class="einst">
+    <label>Bildrate des Videos
+      <input type="number" id="fps" min="1" max="1000" step="any" value="30" inputmode="decimal"> Bilder/s</label>
+    <label>Zeitlupe
+      <select id="faktor">
+        <option value="1">keine (Echtzeit)</option>
+        <option value="2">2-fach langsamer</option>
+        <option value="4">4-fach langsamer</option>
+        <option value="8">8-fach langsamer</option>
+        <option value="10">10-fach langsamer</option>
+        <option value="16">16-fach langsamer</option>
+        <option value="32">32-fach langsamer</option>
+      </select></label>
+  </div>
+  <p class="hinweis" id="fpsInfo">Die Bildrate wird beim Laden geschätzt. Prüfe sie und korrigiere sie, wenn du die Bildrate deiner Aufnahme kennst.</p>
+  <p class="hinweis">Zeitlupe: Läuft dein Video langsamer ab als der echte Versuch, dann stelle ein, wievielmal langsamer. Alle Zeiten werden dann in echte Zeit umgerechnet.</p>
+  <p class="hinweis">Tasten: ← und → ein Bild, mit Umschalt zehn Bilder, 1 und 2 setzen die Marken, Leertaste spielt ab.</p>
+</main>
+
+<script id="kern">
+/* DOM-freier Kern: Bildnummern, Zeiten, Schätzung der Bildrate. */
+var Kern = (function () {
+  /* Bildnummer (ab 0) zur Videozeit t */
+  function bildIndex(t, fps) { return Math.max(0, Math.floor(t * fps + 1e-6)); }
+  /* Sprungziel: Mitte des Bildes n, damit der Browser sicher dieses Bild zeigt */
+  function bildMitte(n, fps) { return (n + 0.5) / fps; }
+  /* Beginn des Bildes n in echter Zeit */
+  function bildZeit(n, fps, faktor) { return n / fps / faktor; }
+  function differenz(n1, n2, fps, faktor) { return Math.abs(n2 - n1) / fps / faktor; }
+  function aufloesung(fps, faktor) { return 1 / (fps * faktor); }
+  function anzahl(dauer, fps) { return Math.max(1, Math.round(dauer * fps)); }
+  function dez(x, stellen) { return x.toFixed(stellen).replace('.', ','); }
+  /* Zwei geltende Ziffern für die Ablesegenauigkeit */
+  function zweiZiffern(x) {
+    if (!(x > 0)) return '0';
+    var st = Math.max(0, 1 - Math.floor(Math.log(x) / Math.LN10));
+    return dez(x, Math.min(st, 6));
+  }
+  /* Bildrate aus den Abständen aufeinanderfolgender Bilder (in s).
+     Ausgelassene Bilder verdoppeln einzelne Abstände, deshalb zählt die
+     untere Hälfte der sortierten Abstände. */
+  function schaetzeFps(abstaende) {
+    var a = abstaende.filter(function (d) { return d > 0.0005 && d < 0.5; })
+                     .sort(function (x, y) { return x - y; });
+    if (a.length < 3) return null;
+    var halb = a.slice(0, Math.max(1, Math.ceil(a.length / 2)));
+    var d = halb[Math.floor(halb.length / 2)];
+    var fps = 1 / d;
+    var ueblich = [24, 25, 30, 48, 50, 60, 90, 100, 120, 240, 480, 960];
+    for (var i = 0; i < ueblich.length; i++) {
+      if (Math.abs(fps - ueblich[i]) / ueblich[i] < 0.04) return ueblich[i];
+    }
+    return Math.round(fps * 10) / 10;
+  }
+  return { bildIndex: bildIndex, bildMitte: bildMitte, bildZeit: bildZeit,
+           differenz: differenz, aufloesung: aufloesung, anzahl: anzahl,
+           dez: dez, zweiZiffern: zweiZiffern, schaetzeFps: schaetzeFps };
+})();
+if (typeof module !== 'undefined') module.exports = Kern;
+</script>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var v = $('video');
+  var Z = { fps: 30, faktor: 1, n: 0, N: 1, m1: null, m2: null, bereit: false, url: null, zieht: false };
+
+  function fehler(text) { var f = $('fehler'); f.textContent = text || ''; f.style.display = text ? 'block' : 'none'; }
+  function aktiv(an) {
+    ['zurueck10', 'zurueck1', 'spiel', 'vor1', 'vor10', 'setze1', 'setze2'].forEach(function (id) { $(id).disabled = !an; });
+  }
+  function klemme(n) { return Math.min(Z.N - 1, Math.max(0, Math.round(n))); }
+
+  function geheZu(n) {
+    if (!Z.bereit) return;
+    if (!v.paused) v.pause();
+    Z.n = klemme(n);
+    var t = Kern.bildMitte(Z.n, Z.fps);
+    if (isFinite(v.duration)) t = Math.min(t, Math.max(0, v.duration - 0.001));
+    v.currentTime = t;
+    zeige();
+  }
+
+  function zeige() {
+    var stellen = 3;
+    var pos = function (n) { return (Z.N > 1 ? n / (Z.N - 1) * 100 : 0) + '%'; };
+    $('zeiger').style.left = pos(Z.n);
+    if (Z.bereit) {
+      $('aktZeit').textContent = Kern.dez(Kern.bildZeit(Z.n, Z.fps, Z.faktor), stellen) + ' s';
+      $('aktBild').textContent = 'Bild ' + (Z.n + 1) + ' von ' + Z.N;
+      $('skalaEnde').textContent = Kern.dez(Kern.bildZeit(Z.N, Z.fps, Z.faktor), 2) + ' s';
+    } else {
+      $('aktZeit').textContent = '–'; $('aktBild').textContent = ''; $('skalaEnde').textContent = '–';
+    }
+    [[1, Z.m1], [2, Z.m2]].forEach(function (p) {
+      var el = $('marke' + p[0]);
+      if (p[1] === null) {
+        el.style.display = 'none'; $('zeit' + p[0]).textContent = '–'; $('bild' + p[0]).textContent = '';
+      } else {
+        el.style.display = 'block'; el.style.left = pos(p[1]);
+        $('zeit' + p[0]).textContent = Kern.dez(Kern.bildZeit(p[1], Z.fps, Z.faktor), stellen) + ' s';
+        $('bild' + p[0]).textContent = 'Bild ' + (p[1] + 1);
+      }
+    });
+    var sp = $('spanne');
+    if (Z.m1 !== null && Z.m2 !== null) {
+      var a = Math.min(Z.m1, Z.m2), b = Math.max(Z.m1, Z.m2);
+      sp.style.display = 'block'; sp.style.left = pos(a);
+      sp.style.width = (Z.N > 1 ? (b - a) / (Z.N - 1) * 100 : 0) + '%';
+      var dt = Kern.differenz(Z.m1, Z.m2, Z.fps, Z.faktor);
+      var bilder = b - a;
+      $('delta').textContent = 'Δt = ' + Kern.dez(dt, stellen) + ' s';
+      $('deltaInfo').textContent = bilder + (bilder === 1 ? ' Bild' : ' Bilder') + ' zwischen den Marken · '
+        + 'Ablesegenauigkeit: ± 1 Bild = ± ' + Kern.zweiZiffern(Kern.aufloesung(Z.fps, Z.faktor)) + ' s';
+    } else {
+      sp.style.display = 'none';
+      $('delta').textContent = 'Δt = –';
+      $('deltaInfo').textContent = Z.bereit ? 'Setze beide Marken.' : 'Lade ein Video und setze beide Marken.';
+    }
+    $('spiel').textContent = v.paused ? '▶ Abspielen' : '❚❚ Anhalten';
+  }
+
+  /* Bildrate schätzen: langsam abspielen und die Abstände der Bilder messen */
+  function schaetzeBildrate(fertig) {
+    var proto = window.HTMLVideoElement && HTMLVideoElement.prototype;
+    if (!proto || !('requestVideoFrameCallback' in proto)) { fertig(null); return; }
+    var abst = [], letzte = null, start = performance.now(), erledigt = false;
+    function ende() {
+      if (erledigt) return; erledigt = true;
+      try { v.pause(); } catch (e) {}
+      v.playbackRate = 1;
+      fertig(Kern.schaetzeFps(abst));
+    }
+    function bild(jetzt, meta) {
+      if (erledigt) return;
+      if (letzte !== null) abst.push(meta.mediaTime - letzte);
+      letzte = meta.mediaTime;
+      if (abst.length >= 10 || performance.now() - start > 1800) ende();
+      else v.requestVideoFrameCallback(bild);
+    }
+    v.muted = true; v.playbackRate = 0.25;
+    v.requestVideoFrameCallback(bild);
+    var p = v.play();
+    if (p && p.catch) p.catch(ende);
+    setTimeout(ende, 2600);
+  }
+
+  function lade(url, name, vorgabe) {
+    fehler('');
+    Z.bereit = false; Z.m1 = null; Z.m2 = null; Z.n = 0; aktiv(false);
+    if (Z.url) { try { URL.revokeObjectURL(Z.url); } catch (e) {} Z.url = null; }
+    if (url.indexOf('blob:') === 0) Z.url = url;
+    $('dateiname').textContent = name;
+    $('leer').style.display = 'none'; v.style.display = 'block';
+    v.src = url; v.load();
+    v.onloadedmetadata = function () {
+      var weiter = function (fps) {
+        if (vorgabe && vorgabe.fps) fps = vorgabe.fps;
+        if (fps) {
+          Z.fps = fps; $('fps').value = fps;
+          $('fpsInfo').textContent = 'Geschätzte Bildrate: ' + String(fps).replace('.', ',')
+            + ' Bilder/s. Prüfe sie und korrigiere sie, wenn du die Bildrate deiner Aufnahme kennst.';
+        } else {
+          Z.fps = parseFloat($('fps').value) || 30;
+          $('fpsInfo').textContent = 'Die Bildrate ließ sich nicht schätzen. Trage die Bildrate deiner Aufnahme ein.';
+        }
+        Z.N = Kern.anzahl(isFinite(v.duration) ? v.duration : 1, Z.fps);
+        Z.bereit = true; aktiv(true);
+        if (vorgabe) {
+          if (vorgabe.m1 !== null) Z.m1 = klemme(vorgabe.m1);
+          if (vorgabe.m2 !== null) Z.m2 = klemme(vorgabe.m2);
+        }
+        geheZu(vorgabe && vorgabe.n !== null ? vorgabe.n : 0);
+      };
+      if (vorgabe && vorgabe.fps) weiter(vorgabe.fps); else schaetzeBildrate(weiter);
+    };
+  }
+  v.addEventListener('error', function () {
+    if (!v.getAttribute('src')) return;
+    Z.bereit = false; aktiv(false); zeige();
+    fehler('Dieses Videoformat kann der Browser nicht abspielen. Öffne das Applet auf dem Gerät, mit dem du gefilmt hast, oder nimm das Video als MP4 auf.');
+  });
+
+  $('datei').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    lade(URL.createObjectURL(f), f.name, null);
+  });
+
+  /* Schritte */
+  $('zurueck10').onclick = function () { geheZu(Z.n - 10); };
+  $('zurueck1').onclick = function () { geheZu(Z.n - 1); };
+  $('vor1').onclick = function () { geheZu(Z.n + 1); };
+  $('vor10').onclick = function () { geheZu(Z.n + 10); };
+  $('setze1').onclick = function () { if (Z.bereit) { Z.m1 = Z.n; zeige(); } };
+  $('setze2').onclick = function () { if (Z.bereit) { Z.m2 = Z.n; zeige(); } };
+  $('feld1').onclick = function () { if (Z.m1 !== null) geheZu(Z.m1); };
+  $('feld2').onclick = function () { if (Z.m2 !== null) geheZu(Z.m2); };
+
+  /* Abspielen */
+  function lauf() {
+    if (v.paused) return;
+    Z.n = klemme(Kern.bildIndex(v.currentTime, Z.fps));
+    zeige();
+    requestAnimationFrame(lauf);
+  }
+  $('spiel').onclick = function () {
+    if (!Z.bereit) return;
+    if (v.paused) {
+      if (Z.n >= Z.N - 1) v.currentTime = 0;
+      v.playbackRate = 1;
+      var p = v.play(); if (p && p.catch) p.catch(function () {});
+      requestAnimationFrame(lauf);
+    } else { geheZu(Kern.bildIndex(v.currentTime, Z.fps)); }
+    zeige();
+  };
+  v.addEventListener('ended', function () { if (Z.bereit) { Z.n = Z.N - 1; zeige(); } });
+  v.addEventListener('pause', zeige);
+
+  /* Zeitstrahl: tippen oder ziehen */
+  var strahl = $('strahl');
+  function ausZeiger(e) {
+    var r = strahl.getBoundingClientRect();
+    var x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    geheZu(x * (Z.N - 1));
+  }
+  strahl.addEventListener('pointerdown', function (e) {
+    if (!Z.bereit) return;
+    Z.zieht = true; try { strahl.setPointerCapture(e.pointerId); } catch (err) {}
+    ausZeiger(e);
+  });
+  strahl.addEventListener('pointermove', function (e) { if (Z.zieht) ausZeiger(e); });
+  ['pointerup', 'pointercancel'].forEach(function (typ) {
+    strahl.addEventListener(typ, function () { Z.zieht = false; });
+  });
+
+  /* Einstellungen */
+  $('fps').addEventListener('change', function () {
+    var neu = parseFloat(String(this.value).replace(',', '.'));
+    if (!(neu > 0)) { this.value = Z.fps; return; }
+    var alt = Z.fps, um = function (n) { return n === null ? null : Math.round(n / alt * neu); };
+    Z.fps = neu;
+    if (Z.bereit) {
+      Z.N = Kern.anzahl(isFinite(v.duration) ? v.duration : 1, Z.fps);
+      Z.m1 = um(Z.m1) === null ? null : klemme(um(Z.m1));
+      Z.m2 = um(Z.m2) === null ? null : klemme(um(Z.m2));
+      geheZu(um(Z.n));
+    }
+  });
+  $('faktor').addEventListener('change', function () { Z.faktor = parseFloat(this.value) || 1; zeige(); });
+
+  /* Tastatur */
+  document.addEventListener('keydown', function (e) {
+    if (!Z.bereit) return;
+    var ziel = e.target && e.target.tagName;
+    if (ziel === 'INPUT' || ziel === 'SELECT') return;
+    var s = e.shiftKey ? 10 : 1;
+    if (e.key === 'ArrowLeft') { geheZu(Z.n - s); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { geheZu(Z.n + s); e.preventDefault(); }
+    else if (e.key === '1') { Z.m1 = Z.n; zeige(); }
+    else if (e.key === '2') { Z.m2 = Z.n; zeige(); }
+    else if (e.key === ' ') { $('spiel').click(); e.preventDefault(); }
+  });
+
+  /* Testzugang über URL-Parameter */
+  var q = new URLSearchParams(location.search);
+  var zahl = function (k) { return q.has(k) ? parseFloat(q.get(k)) : null; };
+  if (q.has('f')) { $('faktor').value = q.get('f'); Z.faktor = parseFloat($('faktor').value) || 1; }
+  if (q.has('src')) {
+    lade(q.get('src'), q.get('src'), { fps: zahl('fps'), m1: zahl('m1'), m2: zahl('m2'), n: zahl('n') });
+  }
+  window.__fallzeit = { zustand: Z, geheZu: geheZu, lade: lade };
+  zeige();
+})();
+</script>
+</body>
+</html>
