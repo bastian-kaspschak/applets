@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hilfekarte: Wachstum und Zerfall</title>
+<!--
+  Digitale Hilfekarte zum Arbeitsblatt "Die Grippewelle" und zu den Legekarten,
+  12PE1 M. Aufgabe 1 und 2: je drei Hilfen der Reihe nach, Pruefung eigener Werte
+  mit Hinweis auf den typischen Fehler. Karten: Fragenweg zu einer Situation oder
+  einem Graphen; er nennt die Art, aber keine Zuordnung einzelner Karten.
+
+  Eine Datei, kein Internet noetig, keine Bibliothek, keine Web-Fonts.
+  Zahlen: E(15) = 4034,3 ; B(3) = 209,3 ; f(0) = 10 ; f(7) = 128,9 ; f = 280 bei 10,02.
+
+  Skriptblock "kern" ist DOM-frei (Node-Test).
+  URL-Parameter fuer Screenshots: ?a=1|2|karten&h=<hilfen>&w=<antworten, z. B. ja,b>.
+-->
+<style>
+  :root { --rot: #B01A15; --stahl: #35638A; --oliv: #71803C; --grau: #B5B5B5; --text: #222; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--text); background: #fff; line-height: 1.45; }
+  header { border-bottom: 1px solid var(--grau); padding: 10px 18px; display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 13px; }
+  header .k { color: #666; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; display: block; }
+  main { max-width: 1000px; margin: 0 auto; padding: 14px 18px 30px; }
+  h1 { font-size: 22px; margin: 6px 0 2px; }
+  h1::after { content: ""; display: block; width: 44px; border-bottom: 2px solid var(--text); margin-top: 6px; }
+  p.lead { margin: 12px 0 14px; font-size: 16px; }
+  sup { font-size: 0.72em; line-height: 0; }
+  button { font: inherit; font-size: 16px; padding: 8px 14px; border: 1px solid var(--stahl);
+           background: #fff; color: var(--stahl); cursor: pointer; border-radius: 0; min-height: 44px; }
+  button:hover, button.akt { background: var(--stahl); color: #fff; }
+  button:disabled { border-color: var(--grau); color: #666; background: #f3f3f0; cursor: default; }
+  .wahl { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+  .wahl button { font-weight: 600; }
+  .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .zwei > * { min-width: 0; }
+  canvas { display: block; width: 100%; height: 320px; border: 1px solid var(--grau); background: #fff; }
+  .legende { font-size: 14px; color: #555; margin-top: 6px; }
+  .box { border: 1px solid var(--grau); padding: 10px 14px; margin-bottom: 12px; }
+  .box h2 { font-size: 17px; margin: 2px 0 8px; }
+  .hilfe { border-left: 4px solid var(--stahl); background: #f7f9fb; padding: 10px 12px 8px; margin: 8px 0; font-size: 16px; line-height: 1.55; }
+  .hilfe .t { display: block; font-size: 10px; letter-spacing: .12em; color: var(--stahl); text-transform: uppercase; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .z { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 12px 0 2px; font-size: 17px; }
+  .z input { font: inherit; font-size: 16px; padding: 6px; min-height: 40px; text-align: center; border: 1px solid #888; width: 5.6em; }
+  .fb { font-size: 15px; font-weight: 600; min-height: 1.2em; margin: 2px 0 6px; }
+  .fb.ok { color: #5b6830; } .fb.nein { color: var(--rot); }
+  .frage { font-size: 18px; font-weight: 600; margin: 6px 0 10px; }
+  .weg { font-size: 14px; color: #555; margin: 0 0 8px; padding-left: 18px; }
+  .antw { display: flex; flex-direction: column; gap: 8px; }
+  .antw button { text-align: left; }
+  .erg { font-size: 20px; font-weight: 700; color: #5b6830; margin: 4px 0 6px; }
+  .term { font-size: 18px; margin: 4px 0; }
+  footer { font-size: 11px; color: #666; padding: 0 18px 12px; }
+  @media (max-width: 760px) { .zwei { grid-template-columns: 1fr; } canvas { height: 260px; } main { padding: 10px 10px 24px; } header { padding: 8px 10px; } }
+  @media (max-height: 520px) and (orientation: landscape) { canvas { height: 230px; } }
+</style>
+</head>
+<body>
+<header>
+  <div><span class="k">Fach</span>Mathematik</div>
+  <div><span class="k">Kurs</span>12PE1 M</div>
+  <div><span class="k">Reihe</span>Wachstumsprozesse</div>
+  <div><span class="k">Thema</span>Logistisches Wachstum</div>
+</header>
+<main>
+  <h1>Hilfekarte: Wachstum und Zerfall</h1>
+  <p class="lead" id="lead"></p>
+  <div class="wahl" id="wahl">
+    <button data-nr="1">Aufgabe 1</button><button data-nr="2">Aufgabe 2</button><button data-nr="karten">Karten legen</button>
+  </div>
+  <div class="zwei">
+    <div><canvas id="bild" role="img" aria-label="Graph"></canvas><div class="legende" id="legende"></div></div>
+    <div id="rechts"></div>
+  </div>
+</main>
+<footer>Mathematik 12PE1 M · hilfekarte-wachstum-applet.html</footer>
+
+<script id="kern">
+var Kern = (function () {
+  'use strict';
+  var m = '−';
+  function hoch(s) { return '<sup>' + s + '</sup>'; }
+  function zahl(t) {
+    var z = String(t == null ? '' : t).trim().replace(/[\s.](?=\d{3}(\D|$))/g, '').replace(/[−–]/g, '-').replace(',', '.');
+    return /^[-+]?\d*\.?\d+$/.test(z) ? parseFloat(z) : NaN;
+  }
+  var AUFGABEN = {
+    1: {
+      titel: 'Zwei Modelle prüfen',
+      legende: 'Punkte: Angesteckte insgesamt. Rot: Modell von Person 1. Blau: Modell von Person 2.',
+      hilfen: [
+        'Setze den Tag für t ein. Für Tag 3 steht bei Person 1 im CAS: 10 · e' + hoch('0,4 · 3') + '. Nimm für e die Taste des Rechners, nicht den Buchstaben E.',
+        'Vergleiche jede Kurve mit den Punkten. Suche die Tage, an denen Kurve und Punkte fast aufeinander liegen.',
+        'Vergleiche die Werte am Tag 15 mit der Zahl aller Schülerinnen und Schüler an der Schule. Vergleiche die Werte am Tag 3 mit der Tabelle.'
+      ],
+      pruef: [
+        { id: 'p1', vor: 'E(15) ≈', soll: 4034.3, tol: 5, tipp: 'Rechne 10 · e' + hoch('0,4 · 15') + '. Im Exponenten steht 6.',
+          fallen: [{ w: 403.4, tol: 1, t: 'Es fehlt der Faktor 10.' }] },
+        { id: 'p2', vor: 'B(3) ≈', soll: 209.3, tol: 1, tipp: 'Rechne 560 ' + m + ' 550 · e' + hoch(m + '0,15 · 3') + '.',
+          fallen: [{ w: -302.6, tol: 2, t: 'Im Exponenten fehlt das Minus.' }, { w: 6.4, tol: 0.5, t: 'Erst multiplizieren, dann subtrahieren. Setze keine Klammer um 560 ' + m + ' 550.' }] }
+      ]
+    },
+    2: {
+      titel: 'Den Term deuten',
+      legende: 'Graph von f. Welche Zahl im Term gehört zur gestrichelten Linie?',
+      hilfen: [
+        'Lies im Lesetext den zweiten Abschnitt. Vergleiche den Term dort Stelle für Stelle mit f(t): Was steht im Zähler, was steht vor e?',
+        'Gib den ganzen Nenner in Klammern ein oder nimm die Bruchvorlage. Für t = 0 gilt: e' + hoch('0') + ' = 1.',
+        'Zu c): Am schnellsten wächst der Bestand am Wendepunkt. Dort ist die Hälfte der Schranke erreicht. Stelle damit eine Gleichung auf und löse sie mit solve. Zu d): Lies im Graphen ab, ob die Kurve nach Tag 10 steigt oder fällt.'
+      ],
+      pruef: [
+        { id: 'q1', vor: 'a) Schranke S =', soll: 560, tol: 0.5, tipp: 'Die Schranke steht im Zähler des Bruchs.',
+          fallen: [{ w: 1400, tol: 1, t: 'So viele sind an der Schule. Die Schranke des Modells steht im Term.' }, { w: 55, tol: 0.5, t: '55 ist die Zahl a. Die Schranke steht im Zähler.' }] },
+        { id: 'q2', vor: 'b) f(0) =', soll: 10, tol: 0.05, tipp: 'Setze t = 0 ein. e' + hoch('0') + ' ist 1.',
+          fallen: [{ w: 55, tol: 0.5, t: '55 ist die Zahl a, nicht der Anfangswert. Setze t = 0 ein.' }, { w: 560, tol: 1, t: 'e' + hoch('0') + ' ist 1, nicht 0. Rechne den Nenner noch einmal aus.' },
+                   { w: 615, tol: 1, t: 'Setze den ganzen Nenner in Klammern.' }] },
+        { id: 'q3', vor: 'f(7) ≈', soll: 128.9, tol: 1, tipp: 'Setze t = 7 ein. Der ganze Nenner steht in Klammern.',
+          fallen: [{ w: 563.3, tol: 1, t: 'Setze den ganzen Nenner in Klammern.' }, { w: 0.62, tol: 0.05, t: 'Im Exponenten fehlt das Minus.' }] },
+        { id: 'q4', vor: 'c) t ≈', soll: 10.02, tol: 0.1, tipp: 'Löse die Gleichung f(t) = S : 2.',
+          fallen: [{ w: 280, tol: 1, t: 'Das ist die Zahl der Angesteckten am Wendepunkt. Gesucht ist der Tag.' }, { w: 560, tol: 1, t: 'Das ist die Schranke. Gesucht ist ein Tag.' }] }
+      ]
+    }
+  };
+  function pruefe(p, ein) {
+    var x = zahl(ein), i, f = p.fallen || [];
+    if (isNaN(x)) return { ok: false, text: 'Gib eine Zahl ein.' };
+    if (Math.abs(x - p.soll) <= p.tol) return { ok: true, text: 'Richtig.' };
+    for (i = 0; i < f.length; i++) if (Math.abs(x - f[i].w) <= f[i].tol) return { ok: false, text: f[i].t };
+    return { ok: false, text: p.tipp };
+  }
+
+  // Fragenweg: Knoten mit Frage und Antworten; Blaetter nennen die Art.
+  var bruch = 'f(t) = S : (1 + a · e' + hoch(m + 'kt') + ')';
+  var WEG = {
+    start: { frage: 'Nähert sich der Wert auf Dauer einer festen Zahl, die nicht 0 ist?',
+      antw: [{ k: 'ja', t: 'Ja, es gibt eine Schranke.', zu: 'schranke' }, { k: 'nein', t: 'Nein.', zu: 'schritt' }] },
+    schranke: { frage: 'Wie verläuft die Änderung am Anfang?',
+      antw: [{ k: 'b', t: 'Der Wert ändert sich am Anfang am schnellsten.', zu: 'richtungB' }, { k: 'l', t: 'Der Wert wächst erst langsam, dann schneller, dann wieder langsamer.', zu: 'logistisch' }] },
+    schritt: { frage: 'Was passiert in gleichen Zeitschritten?',
+      antw: [{ k: 'lin', t: 'Es kommt immer gleich viel dazu oder fällt gleich viel weg.', zu: 'richtungL' }, { k: 'exp', t: 'Es ist immer derselbe Anteil oder derselbe Faktor.', zu: 'richtungE' }] },
+    richtungB: { frage: 'Wird der Wert größer oder kleiner?', antw: [{ k: 'g', t: 'Größer', zu: 'begrenztZu' }, { k: 'k', t: 'Kleiner', zu: 'begrenztAb' }] },
+    richtungL: { frage: 'Wird der Wert größer oder kleiner?', antw: [{ k: 'g', t: 'Größer', zu: 'linearZu' }, { k: 'k', t: 'Kleiner', zu: 'linearAb' }] },
+    richtungE: { frage: 'Wird der Wert größer oder kleiner?', antw: [{ k: 'g', t: 'Größer', zu: 'expZu' }, { k: 'k', t: 'Kleiner', zu: 'expAb' }] },
+    logistisch: { art: 'Logistisches Wachstum', term: bruch, such: 'Suche im Term einen Bruch.' },
+    begrenztZu: { art: 'Begrenztes Wachstum', term: 'f(t) = S ' + m + ' c · e' + hoch(m + 'kt'), such: 'Suche im Term eine Zahl, von der etwas mit e abgezogen wird.' },
+    begrenztAb: { art: 'Begrenzte Abnahme', term: 'f(t) = S + c · e' + hoch(m + 'kt'), such: 'Suche im Term eine Zahl, zu der etwas mit e addiert wird.' },
+    linearZu: { art: 'Lineares Wachstum', term: 'f(t) = a + m · t', such: 'Suche im Term ein t, das nicht im Exponenten steht.' },
+    linearAb: { art: 'Lineare Abnahme', term: 'f(t) = a ' + m + ' m · t', such: 'Suche im Term ein t, das nicht im Exponenten steht.' },
+    expZu: { art: 'Exponentielles Wachstum', term: 'f(t) = a · b' + hoch('t') + ' mit b größer als 1', such: 'Suche im Term ein t im Exponenten, ohne Schranke davor.' },
+    expAb: { art: 'Exponentieller Zerfall', term: 'f(t) = a · b' + hoch('t') + ' mit b zwischen 0 und 1', such: 'Suche im Term ein t im Exponenten, ohne Schranke davor.' }
+  };
+  var FORM = { // Kurven fuer die Anzeige, x und y in 0..1
+    logistisch: { f: function (x) { return 0.8 / (1 + 30 * Math.exp(-7.5 * x)); }, S: 0.8 },
+    begrenztZu: { f: function (x) { return 0.8 - 0.65 * Math.exp(-4 * x); }, S: 0.8 },
+    begrenztAb: { f: function (x) { return 0.25 + 0.65 * Math.exp(-4 * x); }, S: 0.25 },
+    linearZu: { f: function (x) { return 0.1 + 0.75 * x; } }, linearAb: { f: function (x) { return 0.85 - 0.75 * x; } },
+    expZu: { f: function (x) { return 0.08 * Math.exp(2.4 * x); } }, expAb: { f: function (x) { return 0.88 * Math.exp(-3.4 * x); } }
+  };
+  return { AUFGABEN: AUFGABEN, WEG: WEG, FORM: FORM, zahl: zahl, pruefe: pruefe,
+    E: function (t) { return 10 * Math.exp(0.4 * t); }, B: function (t) { return 560 - 550 * Math.exp(-0.15 * t); },
+    f: function (t) { return 560 / (1 + 55 * Math.exp(-0.4 * t)); } };
+})();
+if (typeof module !== 'undefined') module.exports = Kern;
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var cv = $('bild'), ctx = cv.getContext('2d');
+  var st = { nr: '1', hilfen: 0, weg: [] };   // weg: Liste { knoten, antwort }
+
+  function knoten() { var n = 'start'; st.weg.forEach(function (w) { n = w.zu; }); return n; }
+
+  function zeichne() {
+    var d = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+    ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, W, H);
+    var L = 46, R = 18, O = 26, U = 34, w = W - L - R, h = H - O - U;
+    var karten = st.nr === 'karten', xm = karten ? 1 : 20, ym = karten ? 1 : 700;
+    var X = function (x) { return L + x / xm * w; }, Y = function (y) { return O + h - y / ym * h; };
+    ctx.font = '13px "Segoe UI", Arial, sans-serif'; ctx.lineWidth = 1;
+    if (!karten) {
+      ctx.textBaseline = 'middle';
+      for (var y = 100; y <= 700; y += 100) { ctx.strokeStyle = '#ddd'; linie(L, Y(y), L + w, Y(y)); ctx.fillStyle = '#444'; ctx.textAlign = 'right'; ctx.fillText(y, L - 6, Y(y)); }
+      for (var x = 2; x <= 20; x += 2) { ctx.strokeStyle = '#ddd'; linie(X(x), O, X(x), O + h); ctx.fillStyle = '#444'; ctx.textAlign = 'center'; ctx.fillText(x, X(x), O + h + 12); }
+    }
+    ctx.strokeStyle = '#26261E'; ctx.lineWidth = 1.5; linie(L, O + h, L + w, O + h); linie(L, O, L, O + h);
+    ctx.fillStyle = '#26261E'; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'right'; ctx.fillText(karten ? 't' : 't in Tagen', L + w, O + h + 29);
+    ctx.textAlign = 'left'; ctx.fillText(karten ? 'f(t)' : 'Angesteckte', 8, 16);
+
+    function linie(a, b, c, e) { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, e); ctx.stroke(); }
+    function kurve(f, farbe) {
+      ctx.save(); ctx.beginPath(); ctx.rect(L, O, w, h); ctx.clip();
+      ctx.strokeStyle = farbe; ctx.lineWidth = 2.5; ctx.beginPath();
+      for (var i = 0; i <= 200; i++) { var x = i / 200 * xm; if (i) ctx.lineTo(X(x), Y(f(x))); else ctx.moveTo(X(x), Y(f(x))); }
+      ctx.stroke(); ctx.restore();
+    }
+    function schranke(S, txt) { ctx.setLineDash([7, 5]); ctx.strokeStyle = '#26261E'; ctx.lineWidth = 1.5; linie(L, Y(S), L + w, Y(S)); ctx.setLineDash([]);
+      if (txt) { ctx.fillStyle = '#26261E'; ctx.textAlign = 'left'; ctx.fillText(txt, L + 8, Y(S) - 7); } }
+
+    if (st.nr === '1') {
+      kurve(Kern.E, '#B01A15'); kurve(Kern.B, '#35638A');
+      ctx.fillStyle = '#111';
+      [[0, 10], [3, 32], [6, 94], [9, 224], [12, 386], [15, 493], [18, 538]].forEach(function (p) { ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 4.5, 0, 7); ctx.fill(); });
+    } else if (st.nr === '2') { schranke(560); kurve(Kern.f, '#71803C'); }
+    else {
+      var F = Kern.FORM[knoten()];
+      if (F) { if (F.S) schranke(F.S, 'S'); kurve(F.f, '#71803C'); }
+      else { ctx.fillStyle = '#888'; ctx.textAlign = 'center'; ctx.font = '16px "Segoe UI", Arial, sans-serif'; ctx.fillText('Beantworte die Fragen.', L + w / 2, O + h / 2); }
+    }
+  }
+
+  function zeige() {
+    Array.prototype.forEach.call($('wahl').children, function (b) { b.classList.toggle('akt', b.dataset.nr === st.nr); });
+    var html = '';
+    if (st.nr === 'karten') {
+      $('lead').textContent = 'Nimm eine Karte mit einer Situation oder einem Graphen. Beantworte die Fragen zu dieser Karte.';
+      var n = knoten(), K = Kern.WEG[n];
+      $('legende').textContent = K.art ? 'So sieht ein typischer Graph dieser Art aus.' : '';
+      html = '<div class="box"><h2>Welche Art ist es?</h2>';
+      if (st.weg.length) html += '<ul class="weg">' + st.weg.map(function (w) { return '<li>' + w.t + '</li>'; }).join('') + '</ul>';
+      if (K.art) html += '<div class="erg">' + K.art + '</div><div class="term">' + K.term + '</div><p>' + K.such + '</p>';
+      else html += '<div class="frage">' + K.frage + '</div><div class="antw">' + K.antw.map(function (a, i) { return '<button data-i="' + i + '">' + a.t + '</button>'; }).join('') + '</div>';
+      html += '<div class="btns"><button id="zurueck"' + (st.weg.length ? '' : ' disabled') + '>Zurück</button><button id="neu"' + (st.weg.length ? '' : ' disabled') + '>Nächste Karte</button></div></div>';
+      $('rechts').innerHTML = html;
+      Array.prototype.forEach.call($('rechts').querySelectorAll('.antw button'), function (b) { b.onclick = function () { st.weg.push(K.antw[+b.dataset.i]); zeige(); }; });
+      $('zurueck').onclick = function () { st.weg.pop(); zeige(); };
+      $('neu').onclick = function () { st.weg = []; zeige(); };
+    } else {
+      var A = Kern.AUFGABEN[st.nr];
+      $('lead').textContent = 'Öffne nur so viele Hilfen, wie du brauchst. Rechne selbst und prüfe danach deine Werte.';
+      $('legende').textContent = A.legende;
+      html = '<div class="box"><h2>' + A.titel + '</h2><div id="hl"></div><div class="btns"><button id="mehr"></button></div></div><div class="box"><h2>Prüfe deine Werte</h2>';
+      A.pruef.forEach(function (p) { html += '<div class="z"><label for="' + p.id + '">' + p.vor + '</label><input type="text" inputmode="decimal" autocomplete="off" id="' + p.id + '"></div><div class="fb" id="fb_' + p.id + '" aria-live="polite"></div>'; });
+      $('rechts').innerHTML = html + '<div class="btns"><button id="pruefen">Prüfen</button></div></div>';
+      $('mehr').onclick = function () { st.hilfen++; hilfen(); };
+      $('pruefen').onclick = function () { A.pruef.forEach(function (p) { var v = $(p.id).value, fb = $('fb_' + p.id); if (!v) { fb.innerHTML = ''; return; }
+        var r = Kern.pruefe(p, v); fb.innerHTML = r.text; fb.className = 'fb ' + (r.ok ? 'ok' : 'nein'); }); };
+      hilfen();
+    }
+    zeichne();
+  }
+  function hilfen() {   // eigene Funktion, damit Eingaben beim Oeffnen einer Hilfe stehen bleiben
+    var H = Kern.AUFGABEN[st.nr].hilfen, m = $('mehr');
+    $('hl').innerHTML = H.slice(0, st.hilfen).map(function (t, i) { return '<div class="hilfe"><span class="t">Hilfe ' + (i + 1) + '</span>' + t + '</div>'; }).join('');
+    m.disabled = st.hilfen >= H.length; m.textContent = m.disabled ? 'Alle Hilfen sind offen' : 'Hilfe ' + (st.hilfen + 1) + ' öffnen';
+  }
+  $('wahl').onclick = function (e) { var b = e.target.closest('button'); if (b) { st.nr = b.dataset.nr; st.hilfen = 0; st.weg = []; zeige(); } };
+  window.addEventListener('resize', zeichne);
+
+  var q = new URLSearchParams(location.search);
+  if (/^(1|2|karten)$/.test(q.get('a') || '')) st.nr = q.get('a');
+  st.hilfen = Math.min(3, +(q.get('h') || 0));
+  (q.get('w') || '').split(',').forEach(function (k) { var K = Kern.WEG[knoten()]; (K.antw || []).forEach(function (a) { if (a.k === k) st.weg.push(a); }); });
+  zeige();
+})();
+</script>
+</body>
+</html>
