@@ -11,7 +11,7 @@
   einem Graphen; er nennt die Art, aber keine Zuordnung einzelner Karten.
 
   Eine Datei, kein Internet noetig, keine Bibliothek, keine Web-Fonts.
-  Zahlen: E(15) = 4034,3 ; B(3) = 209,3 ; f(0) = 10 ; f(7) = 128,9 ; f = 280 bei 10,02.
+  Zahlen: E(15) = 4034,3 ; B(3) = 209,3 ; f(0) = 10, S = 560, a = 55 ; f(15) = 492,8 ; f = 280 bei 10,02.
 
   Skriptblock "kern" ist DOM-frei (Node-Test).
   URL-Parameter fuer Screenshots: ?a=1|2|karten&h=<hilfen>&w=<antworten, z. B. ja,b>.
@@ -104,22 +104,23 @@ var Kern = (function () {
       ]
     },
     2: {
-      titel: 'Den Term deuten',
-      legende: 'Graph von f. Welche Zahl im Term gehört zur gestrichelten Linie?',
+      titel: 'Die Funktion aufstellen',
+      legende: 'Punkte: Angesteckte insgesamt. Grün: die gesuchte Funktion f. Gestrichelt: die Schranke.',
       hilfen: [
-        'Lies im Lesetext den zweiten Abschnitt. Vergleiche den Term dort Stelle für Stelle mit f(t): Was steht im Zähler, was steht vor e?',
-        'Gib den ganzen Nenner in Klammern ein oder nimm die Bruchvorlage. Für t = 0 gilt: e' + hoch('0') + ' = 1.',
-        'Zu c): Am schnellsten wächst der Bestand am Wendepunkt. Dort ist die Hälfte der Schranke erreicht. Stelle damit eine Gleichung auf und löse sie mit solve. Zu d): Lies im Graphen ab, ob die Kurve nach Tag 10 steigt oder fällt.'
+        'Zu a): Den Startwert findest du in der Tabelle bei Tag 0. Die Schranke ist die Zahl, der sich B(t) für große t nähert.',
+        'Zu b) und c): Im zweiten Abschnitt des Lesetexts steht f(0) = S : (1 + a). Setze f(0) und S ein. Multipliziere beide Seiten mit (1 + a), teile dann durch f(0). Mache bei c) dieselben Schritte mit den Buchstaben.',
+        'Zu d): Gib den ganzen Nenner in Klammern ein oder nimm die Bruchvorlage. Zu e): Am schnellsten wächst der Bestand am Wendepunkt. Dort ist die Hälfte der Schranke erreicht. Stelle damit eine Gleichung auf und löse sie mit solve.'
       ],
       pruef: [
-        { id: 'q1', vor: 'a) Schranke S =', soll: 560, tol: 0.5, tipp: 'Die Schranke steht im Zähler des Bruchs.',
-          fallen: [{ w: 1400, tol: 1, t: 'So viele sind an der Schule. Die Schranke des Modells steht im Term.' }, { w: 55, tol: 0.5, t: '55 ist die Zahl a. Die Schranke steht im Zähler.' }] },
-        { id: 'q2', vor: 'b) f(0) =', soll: 10, tol: 0.05, tipp: 'Setze t = 0 ein. e' + hoch('0') + ' ist 1.',
-          fallen: [{ w: 55, tol: 0.5, t: '55 ist die Zahl a, nicht der Anfangswert. Setze t = 0 ein.' }, { w: 560, tol: 1, t: 'e' + hoch('0') + ' ist 1, nicht 0. Rechne den Nenner noch einmal aus.' },
-                   { w: 615, tol: 1, t: 'Setze den ganzen Nenner in Klammern.' }] },
-        { id: 'q3', vor: 'f(7) ≈', soll: 128.9, tol: 1, tipp: 'Setze t = 7 ein. Der ganze Nenner steht in Klammern.',
-          fallen: [{ w: 563.3, tol: 1, t: 'Setze den ganzen Nenner in Klammern.' }, { w: 0.62, tol: 0.05, t: 'Im Exponenten fehlt das Minus.' }] },
-        { id: 'q4', vor: 'c) t ≈', soll: 10.02, tol: 0.1, tipp: 'Löse die Gleichung f(t) = S : 2.',
+        { id: 'q1', vor: 'a) Startwert f(0) =', soll: 10, tol: 0.05, tipp: 'Lies in der Tabelle den Wert für Tag 0 ab.' },
+        { id: 'q2', vor: 'Schranke S =', soll: 560, tol: 0.5, tipp: 'Welcher Zahl nähert sich B(t), wenn t sehr groß wird?',
+          fallen: [{ w: 1400, tol: 1, t: 'So viele sind an der Schule. Gesucht ist die Schranke im Modell von Person 2.' }, { w: 550, tol: 1, t: '550 ist der Abstand am Anfang. Die Schranke steht davor.' }] },
+        { id: 'q3', vor: 'b) a =', soll: 55, tol: 0.05, tipp: 'Löse die Gleichung f(0) = S : (1 + a) nach a auf.',
+          fallen: [{ w: 56, tol: 0.05, t: 'Das ist 1 + a, also der ganze Nenner. Ein Schritt fehlt noch.' }, { w: 10, tol: 0.05, t: 'Das ist der Startwert. Die Zahl a ist nicht der Startwert.' },
+                   { w: 57, tol: 0.05, t: 'Prüfe das Vorzeichen beim letzten Schritt: 1 muss auf die andere Seite.' }, { w: -0.98, tol: 0.01, t: 'Du hast umgekehrt geteilt. Teile die Schranke durch den Startwert.' }] },
+        { id: 'q4', vor: 'd) f(15) ≈', soll: 492.8, tol: 0.9, tipp: 'Setze t = 15 in deine Funktion ein. Der ganze Nenner steht in Klammern.',
+          fallen: [{ w: 560.1, tol: 0.3, t: 'Setze den ganzen Nenner in Klammern.' }, { w: 0.025, tol: 0.01, t: 'Im Exponenten fehlt das Minus.' }] },
+        { id: 'q5', vor: 'e) t ≈', soll: 10.02, tol: 0.1, tipp: 'Löse die Gleichung f(t) = S : 2.',
           fallen: [{ w: 280, tol: 1, t: 'Das ist die Zahl der Angesteckten am Wendepunkt. Gesucht ist der Tag.' }, { w: 560, tol: 1, t: 'Das ist die Schranke. Gesucht ist ein Tag.' }] }
       ]
     }
@@ -202,11 +203,15 @@ if (typeof module !== 'undefined') module.exports = Kern;
     function schranke(S, txt) { ctx.setLineDash([7, 5]); ctx.strokeStyle = '#26261E'; ctx.lineWidth = 1.5; linie(L, Y(S), L + w, Y(S)); ctx.setLineDash([]);
       if (txt) { ctx.fillStyle = '#26261E'; ctx.textAlign = 'left'; ctx.fillText(txt, L + 8, Y(S) - 7); } }
 
-    if (st.nr === '1') {
-      kurve(Kern.E, '#B01A15'); kurve(Kern.B, '#35638A');
+    function punkte() {
       ctx.fillStyle = '#111';
       [[0, 10], [3, 32], [6, 94], [9, 224], [12, 386], [15, 493], [18, 538]].forEach(function (p) { ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 4.5, 0, 7); ctx.fill(); });
-    } else if (st.nr === '2') { schranke(560); kurve(Kern.f, '#71803C'); }
+    }
+
+    if (st.nr === '1') {
+      kurve(Kern.E, '#B01A15'); kurve(Kern.B, '#35638A');
+      punkte();
+    } else if (st.nr === '2') { schranke(560); kurve(Kern.f, '#71803C'); punkte(); }
     else {
       var F = Kern.FORM[knoten()];
       if (F) { if (F.S) schranke(F.S, 'S'); kurve(F.f, '#71803C'); }
